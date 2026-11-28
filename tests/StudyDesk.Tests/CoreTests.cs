@@ -406,6 +406,36 @@ public class V11Tests
     }
 }
 
+public class MigrationTests
+{
+    [Fact]
+    public void Old_Examples_Are_Removed_Once_And_User_Content_Kept()
+    {
+        using var tmp = new TempDir();
+        var pm = new ProfileManager(tmp.Path);
+        var store = pm.Open(pm.Create("Nils"));
+        // Profil créé par une ancienne version : exemples présents, drapeau absent
+        DefaultContent.SeedExamples(store);
+        store.Library.OldExamplesRemoved = false;
+        var mine = store.CreateItem(ItemKind.Deck, "Mes fiches", store.Library.Subjects[0].Id, null);
+        var geo = store.Library.Subjects.First(s => s.Name == "Mathématiques").Chapters.First(c => c.Name == "Géométrie");
+        var myDoc = store.CreateItem(ItemKind.Document, "Thalès", store.Library.Subjects[0].Id, geo.Id);
+        store.SaveLibrary();
+
+        Assert.Equal(4, DefaultContent.RemoveOldExamples(store));
+        Assert.Equal(2, store.Library.Items.Count);
+        Assert.Empty(store.Library.Exams);
+        Assert.Contains(store.Library.Subjects[0].Chapters, c => c.Name == "Géométrie"); // gardé : il contient un cours
+        Assert.DoesNotContain(store.Library.Subjects.SelectMany(s => s.Chapters), c => c.Name == "Grammaire");
+
+        // Une seule fois : un contenu nommé « (exemple) » créé ensuite par l'élève reste
+        store.CreateItem(ItemKind.Deck, "Verbes irréguliers (exemple)", store.Library.Subjects[0].Id, null);
+        Assert.Equal(0, DefaultContent.RemoveOldExamples(store));
+        var reopened = new ProfileManager(tmp.Path);
+        Assert.Equal(3, reopened.Open(reopened.Index.Profiles[0]).Library.Items.Count);
+    }
+}
+
 internal static class TestData
 {
     public static ProfileStore Seeded(ProfileStore s)
