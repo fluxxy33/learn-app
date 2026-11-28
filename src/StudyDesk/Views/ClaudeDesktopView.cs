@@ -114,23 +114,25 @@ public sealed class ClaudeDesktopDialog : DialogWindow
             _status.Text = "StudyDesk est branché à Claude Desktop ✓";
         }
 
-        Body.Children.Add(FieldLabel("Configuration manuelle (si le bouton ne trouve pas Claude Desktop)"));
-        var manual = Ui.Text("Dans Claude Desktop : Paramètres › Développeur › Modifier la configuration, puis colle ceci dans le fichier claude_desktop_config.json :", "Muted");
-        Body.Children.Add(manual);
+        var manualPanel = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
+        manualPanel.Children.Add(Ui.Text("Dans Claude Desktop : Paramètres › Développeur › Modifier la configuration, puis colle ceci dans le fichier claude_desktop_config.json :", "Muted"));
         var snippet = new TextBox
         {
             Text = ClaudeDesktopConfig.Snippet(exe), IsReadOnly = true, FontFamily = new FontFamily("Consolas"), FontSize = 12,
-            Padding = new Thickness(8), Margin = new Thickness(0, 6, 0, 0), TextWrapping = TextWrapping.Wrap
+            Padding = new Thickness(8), Margin = new Thickness(0, 6, 0, 6), TextWrapping = TextWrapping.Wrap
         };
-        Body.Children.Add(snippet);
+        manualPanel.Children.Add(snippet);
         var copy = Ui.Button("Copier", (_, _) => { Clipboard.SetText(snippet.Text); _status.Text = "Copié dans le presse-papiers."; }, "SubtleButton", Icons.Copy);
         copy.HorizontalAlignment = HorizontalAlignment.Left;
-        Body.Children.Add(copy);
+        manualPanel.Children.Add(copy);
+        Body.Children.Add(new Expander { Header = "Configuration manuelle (si le bouton ne trouve pas Claude Desktop)", Content = manualPanel, Margin = new Thickness(0, 12, 0, 0) });
 
         var note = Ui.Text("Claude travaille sur tes cours même quand StudyDesk est fermé ; s'il est ouvert, ce que Claude crée apparaît tout de suite. Ce que Claude lit est envoyé à Anthropic, comme une conversation normale avec Claude. Le réglage « Autoriser l'assistant à créer et compléter des contenus » s'applique aussi à Claude Desktop.", "Muted");
         note.Margin = new Thickness(0, 12, 0, 0);
         Body.Children.Add(note);
-        AddOkCancel("Fermer", "Annuler");
+        var close = new Button { Content = "Fermer", Style = Ui.Style("AccentButton"), IsCancel = true, IsDefault = true, MinWidth = 90 };
+        close.Click += (_, _) => Close();
+        Buttons.Children.Add(close);
     }
 
     private void Install(string exe)
