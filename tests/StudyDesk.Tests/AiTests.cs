@@ -363,6 +363,29 @@ public class McpTests
     }
 
     [Fact]
+    public void Claude_Desktop_Install_And_Diagnose()
+    {
+        using var tmp = new TempDir();
+        var roaming = Path.Combine(tmp.Path, "Roaming");
+        var local = Path.Combine(tmp.Path, "Local");
+        var store = Path.Combine(local, "Packages", "Claude_pzs8sxrjxfjjc", "LocalCache", "Roaming", "Claude");
+        Directory.CreateDirectory(store);
+        File.WriteAllText(Path.Combine(store, "claude_desktop_config.json"), "{\"a\":1}{\"mcpServers\":{}}");
+        var exe = Path.Combine(tmp.Path, "StudyDesk.exe");
+        File.WriteAllText(exe, "");
+        Assert.Contains("JSON INVALIDE", ClaudeDesktopConfig.Diagnose(exe, roaming, local));
+        var written = ClaudeDesktopConfig.InstallEverywhere(exe, roaming, local);
+        Assert.Equal(2, written.Count); // installation classique + Microsoft Store
+        Assert.True(File.Exists(Path.Combine(store, "claude_desktop_config.json.avant-studydesk")));
+        var report = ClaudeDesktopConfig.Diagnose(exe, roaming, local);
+        Assert.DoesNotContain("INVALIDE", report);
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(report, "StudyDesk présent").Count);
+        Directory.CreateDirectory(Path.Combine(roaming, "Claude", "logs"));
+        File.WriteAllText(Path.Combine(roaming, "Claude", "logs", "mcp-server-studydesk.log"), "spawn ENOENT\n");
+        Assert.Contains("spawn ENOENT", ClaudeDesktopConfig.Diagnose(exe, roaming, local));
+    }
+
+    [Fact]
     public void Claude_Desktop_Config_Merge_Keeps_Other_Settings()
     {
         var existing = """{"mcpServers":{"autre":{"command":"x.exe"}},"globalShortcut":"Ctrl+Space"}""";
@@ -375,5 +398,11 @@ public class McpTests
         Assert.Contains("studydesk", ClaudeDesktopConfig.Merge(null, "a.exe"));
         Assert.DoesNotContain("studydesk", ClaudeDesktopConfig.Remove(merged));
         Assert.Throws<InvalidDataException>(() => ClaudeDesktopConfig.Merge("{pas valide", "a.exe"));
+        // Bloc collé à côté du contenu existant + virgule en trop : réparé, rien n'est perdu
+        var broken = "{\"globalShortcut\":\"Ctrl+Space\",}\n{\n  \"mcpServers\": { \"autre\": { \"command\": \"x.exe\" } }\n}";
+        var repaired = JsonDocument.Parse(ClaudeDesktopConfig.Merge(broken, "a.exe")).RootElement;
+        Assert.Equal("Ctrl+Space", repaired.GetProperty("globalShortcut").GetString());
+        Assert.Equal("x.exe", repaired.GetProperty("mcpServers").GetProperty("autre").GetProperty("command").GetString());
+        Assert.Equal("a.exe", repaired.GetProperty("mcpServers").GetProperty("studydesk").GetProperty("command").GetString());
     }
 }

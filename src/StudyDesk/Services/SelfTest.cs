@@ -257,6 +257,17 @@ public static class SelfTest
             await Wait(600);
             Capture(d, "55-claude-desktop");
             d.Close();
+            var dir = Path.Combine(_out, "claude-diag");
+            var roaming = Path.Combine(dir, "Roaming");
+            Directory.CreateDirectory(Path.Combine(roaming, "Claude", "logs"));
+            File.WriteAllText(Path.Combine(roaming, "Claude", "claude_desktop_config.json"), "{\"mcpServers\":{\"autre\":{\"command\":\"x\"}},}");
+            File.WriteAllText(Path.Combine(roaming, "Claude", "logs", "mcp-server-studydesk.log"), "Server disconnected\n");
+            var report = Core.Ai.ClaudeDesktopConfig.Diagnose(Environment.ProcessPath!, roaming, Path.Combine(dir, "Local"));
+            if (!report.Contains("JSON INVALIDE") || !report.Contains("Server disconnected")) throw new Exception("Diagnostic incomplet :\n" + report);
+            var written = Core.Ai.ClaudeDesktopConfig.InstallEverywhere(Environment.ProcessPath!, roaming, Path.Combine(dir, "Local"));
+            report = Core.Ai.ClaudeDesktopConfig.Diagnose(Environment.ProcessPath!, roaming, Path.Combine(dir, "Local"));
+            if (written.Count != 1 || !report.Contains("StudyDesk présent")) throw new Exception("Branchement non détecté :\n" + report);
+            Log("   diagnostic : JSON invalide et journal détectés, branchement vérifié");
         });
         await Check("56-claude-desktop-connecteur", async () =>
         {
@@ -264,30 +275,8 @@ public static class SelfTest
             ClaudeBridge.Start();
             try
             {
-                var psi = new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!, "--mcp")
-                {
-                    RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false,
-                    StandardOutputEncoding = new UTF8Encoding(false), StandardInputEncoding = new UTF8Encoding(false)
-                };
-                psi.Environment["STUDYDESK_DATA"] = AppState.Profiles.Root;
-                using var p = System.Diagnostics.Process.Start(psi)!;
-                async Task<string> Rpc(string json)
-                {
-                    await p.StandardInput.WriteLineAsync(json);
-                    await p.StandardInput.FlushAsync();
-                    var read = p.StandardOutput.ReadLineAsync();
-                    if (await Task.WhenAny(read, Task.Delay(30000)) != read) throw new Exception("Le connecteur ne répond pas");
-                    return await read ?? throw new Exception("Le connecteur s'est arrêté : " + p.StandardError.ReadToEnd());
-                }
-                var init = await Rpc("""{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}""");
-                if (!init.Contains("\"studydesk\"")) throw new Exception("initialize : " + init);
-                await p.StandardInput.WriteLineAsync("""{"jsonrpc":"2.0","method":"notifications/initialized"}""");
-                var list = await Rpc("""{"jsonrpc":"2.0","id":2,"method":"tools/list"}""");
-                if (!list.Contains("create_flashcards")) throw new Exception("tools/list : " + list);
-                var call = await Rpc("""{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"create_flashcards","arguments":{"title":"Claude Desktop — test","subject":"Anglais","cards":[{"front":"dog","back":"chien"},{"front":"cat","back":"chat"}]}}}""");
-                if (!call.Contains("\"isError\":false")) throw new Exception("tools/call : " + call);
-                p.StandardInput.Close();
-                if (!p.WaitForExit(15000)) { p.Kill(); throw new Exception("Le connecteur ne s'arrête pas"); }
+                var probe = await ClaudeBridge.ProbeAsync(AppState.Profiles.Root, "Claude Desktop — test");
+                Log("   " + probe);
                 await Wait(300);
                 if (store.ItemsOf(ItemKind.Deck).All(i => i.Title != "Claude Desktop — test")) throw new Exception("Le paquet créé via Claude Desktop n'est pas dans l'application");
                 Log("   claude desktop : connecteur MCP lancé, paquet créé dans l'application ouverte");
