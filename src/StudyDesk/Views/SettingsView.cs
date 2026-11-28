@@ -39,7 +39,7 @@ public sealed class SettingsView : PageBase
         nameRow.Children.Add(name);
         profile.Children.Add(nameRow);
         var colorRow = Row("Couleur", "La couleur de ton avatar.");
-        var colors = new WrapPanel { MaxWidth = 300 };
+        var colors = new WrapPanel { MaxWidth = 360 };
         foreach (var c in SubjectIcons.Colors)
         {
             var hex = c;
