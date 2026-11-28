@@ -13,6 +13,18 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (e.Args.Contains("--mcp"))
+        {
+            // Connecteur pour Claude Desktop : pas de fenêtre, échanges sur l'entrée / la sortie standard
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            Task.Run(async () =>
+            {
+                try { await Views.ClaudeBridge.RunMcpAsync(); }
+                catch (Exception ex) { Console.Error.WriteLine(ex); }
+                Dispatcher.Invoke(() => Shutdown());
+            });
+            return;
+        }
         DispatcherUnhandledException += OnUnhandled;
         System.Globalization.CultureInfo.DefaultThreadCurrentCulture = new System.Globalization.CultureInfo("fr-FR");
         System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = new System.Globalization.CultureInfo("fr-FR");
@@ -55,6 +67,8 @@ public partial class App : Application
         Current.ShutdownMode = ShutdownMode.OnMainWindowClose;
         main.Show();
         old?.CloseWithoutPrompt();
+        if (AppState.Store.Library.Ai.ClaudeDesktopEnabled) Views.ClaudeBridge.Start();
+        else Views.ClaudeBridge.Stop();
         if (AppState.SelfTest) _ = SelfTest.RunAsync(main);
     }
 
@@ -77,6 +91,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         AppState.StopPhone();
+        Views.ClaudeBridge.Stop();
         base.OnExit(e);
     }
 }

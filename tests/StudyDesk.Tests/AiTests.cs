@@ -227,3 +227,153 @@ public class AiTests
         Assert.Throws<AiException>(() => AiConversationFactory.Create(new AiSettings { Provider = AiProvider.Claude }, "", "s", tools.Definitions));
     }
 }
+
+public class AnkiTests
+{
+    private static string MakeApkg(string dir, bool modern)
+    {
+        var db = Path.Combine(dir, "col.db");
+        using (var con = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={db};Pooling=False"))
+        {
+            con.Open();
+            var cmd = con.CreateCommand();
+            cmd.CommandText = """
+                CREATE TABLE col (id integer, models text, decks text);
+                CREATE TABLE notes (id integer, mid integer, flds text);
+                INSERT INTO col VALUES (1, '{"100":{"type":0},"200":{"type":1}}', '{"1":{"name":"Default"},"55":{"name":"Géo::Capitales"}}');
+                INSERT INTO notes VALUES (1, 100, 'France' || char(31) || '<b>Paris</b><br>capitale&nbsp;française');
+                INSERT INTO notes VALUES (2, 100, 'Japon<img src="tokyo.jpg">' || char(31) || 'Tokyo [sound:t.mp3]');
+                INSERT INTO notes VALUES (3, 200, 'Le roi {{c1::Louis XVI}} meurt en {{c2::1793::année}}.' || char(31) || '');
+                INSERT INTO notes VALUES (4, 100, '' || char(31) || '');
+                """;
+            cmd.ExecuteNonQuery();
+        }
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        var apkg = Path.Combine(dir, modern ? "moderne.apkg" : "ancien.apkg");
+        using (var zip = System.IO.Compression.ZipFile.Open(apkg, System.IO.Compression.ZipArchiveMode.Create))
+        {
+            if (modern)
+            {
+                var e = zip.CreateEntry("collection.anki21b");
+                using (var s = e.Open())
+                using (var z = new ZstdSharp.CompressionStream(s))
+                    z.Write(File.ReadAllBytes(db));
+                // Ancien fichier « factice » que les versions récentes ajoutent
+                var old = zip.CreateEntry("collection.anki2");
+                using (var os = old.Open()) os.Write(new byte[] { 1, 2, 3 });
+            }
+            else { var ce = zip.CreateEntry("collection.anki2"); using (var cs = ce.Open()) cs.Write(File.ReadAllBytes(db)); }
+            var media = zip.CreateEntry("media");
+            using (var ms = media.Open()) ms.Write(Encoding.UTF8.GetBytes("""{"0":"tokyo.jpg"}"""));
+            var img = zip.CreateEntry("0");
+            using (var imgs = img.Open()) imgs.Write(new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3 });
+        }
+        return apkg;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Imports_Anki_Package(bool modern)
+    {
+        using var tmp = new TempDir();
+        var pm = new ProfileManager(tmp.Path);
+        var store = pm.Open(pm.Create("A"));
+        var apkg = MakeApkg(tmp.Path, modern);
+        var data = AnkiImporter.Read(apkg);
+        Assert.Equal("Géo › Capitales", data.Title);
+        Assert.Equal(2, data.Cards.Count);
+        Assert.Equal("Paris\ncapitale française", data.Cards[0].Back);
+        Assert.Equal("tokyo.jpg", data.Cards[1].FrontImage);
+        Assert.Equal("Tokyo", data.Cards[1].Back);
+        Assert.Single(data.Clozes);
+        Assert.Equal(1, data.Skipped);
+
+        var subject = store.Library.Subjects[0];
+        var (deck, quiz, cards, clozes) = AnkiImporter.Import(store, apkg, subject.Id, null);
+        Assert.Equal(3, cards);
+        var d = store.LoadDeck(deck!.Id);
+        Assert.NotNull(d.Cards[1].FrontImage);
+        Assert.True(File.Exists(store.MediaPath(d.Cards[1].FrontImage!)));
+        Assert.Equal("Le roi […] meurt en [… année].", d.Cards[2].Front);
+        var q = store.LoadQuiz(quiz!.Id).Questions.Single();
+        Assert.Equal("Le roi [Louis XVI] meurt en [1793].", q.ClozeText);
+        Assert.Equal(1, QuizGrader.GradeFillBlanks(q, new[] { "louis xvi", "1793" }, out _));
+    }
+}
+
+public class McpTests
+{
+    [Fact]
+    public async Task Mcp_Protocol_Over_Stdio()
+    {
+        using var tmp = new TempDir();
+        var pm = new ProfileManager(tmp.Path);
+        pm.Create("Léa");
+        var input = new StringReader(string.Join("\n",
+            """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"claude-ai","version":"1"}}}""",
+            """{"jsonrpc":"2.0","method":"notifications/initialized"}""",
+            """{"jsonrpc":"2.0","id":2,"method":"tools/list"}""",
+            """{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"create_flashcards","arguments":{"title":"MCP","subject":"Anglais","cards":[{"front":"cat","back":"chat"}]}}}""",
+            """{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"read_item","arguments":{"item_id":"nope"}}}""",
+            """{"jsonrpc":"2.0","id":5,"method":"inconnue"}""",
+            "pas du json"));
+        var output = new StringWriter();
+        await McpServer.RunAsync(input, output, new LocalToolHost(tmp.Path), "1.3.0", CancellationToken.None);
+        var lines = output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => JsonDocument.Parse(l).RootElement).ToList();
+        Assert.Equal(6, lines.Count); // la notification n'a pas de réponse
+        Assert.Equal("2025-06-18", lines[0].GetProperty("result").GetProperty("protocolVersion").GetString());
+        Assert.Equal("studydesk", lines[0].GetProperty("result").GetProperty("serverInfo").GetProperty("name").GetString());
+        var tools = lines[1].GetProperty("result").GetProperty("tools");
+        Assert.True(tools.GetArrayLength() >= 12);
+        Assert.Equal("object", tools[0].GetProperty("inputSchema").GetProperty("type").GetString());
+        Assert.False(lines[2].GetProperty("result").GetProperty("isError").GetBoolean());
+        Assert.True(lines[3].GetProperty("result").GetProperty("isError").GetBoolean());
+        Assert.Equal(-32601, lines[4].GetProperty("error").GetProperty("code").GetInt32());
+        Assert.Equal(-32700, lines[5].GetProperty("error").GetProperty("code").GetInt32());
+        var store = new ProfileManager(tmp.Path);
+        var s = store.Open(store.Index.Profiles[0]);
+        Assert.Contains(s.ItemsOf(ItemKind.Deck), i => i.Title == "MCP");
+    }
+
+    [Fact]
+    public async Task Bridge_Routes_Calls_To_Running_App()
+    {
+        using var tmp = new TempDir();
+        new ProfileManager(tmp.Path).Create("Léa");
+        var calls = new List<string>();
+        using (var bridge = new LocalBridgeServer(tmp.Path, (name, args) =>
+               {
+                   calls.Add(name + args.GetRawText());
+                   return Task.FromResult(("depuis l'application", false));
+               }))
+        {
+            Assert.True(File.Exists(BridgeInfo.PathIn(tmp.Path)));
+            var host = new BridgeOrLocalToolHost(tmp.Path);
+            var (text, err) = await host.CallAsync("list_library", JsonDocument.Parse("""{"subject":"Maths"}""").RootElement, CancellationToken.None);
+            Assert.Equal("depuis l'application", text);
+            Assert.False(err);
+            Assert.Single(calls);
+            Assert.Contains("Maths", calls[0]);
+        }
+        Assert.False(File.Exists(BridgeInfo.PathIn(tmp.Path)));
+        // Application fermée : on travaille sur les fichiers
+        var (local, _) = await new BridgeOrLocalToolHost(tmp.Path).CallAsync("list_library", JsonDocument.Parse("{}").RootElement, CancellationToken.None);
+        Assert.Contains("Mathématiques", local);
+    }
+
+    [Fact]
+    public void Claude_Desktop_Config_Merge_Keeps_Other_Settings()
+    {
+        var existing = """{"mcpServers":{"autre":{"command":"x.exe"}},"globalShortcut":"Ctrl+Space"}""";
+        var merged = ClaudeDesktopConfig.Merge(existing, @"C:\Apps\StudyDesk.exe");
+        var root = JsonDocument.Parse(merged).RootElement;
+        Assert.Equal("Ctrl+Space", root.GetProperty("globalShortcut").GetString());
+        Assert.Equal("x.exe", root.GetProperty("mcpServers").GetProperty("autre").GetProperty("command").GetString());
+        Assert.Equal(@"C:\Apps\StudyDesk.exe", root.GetProperty("mcpServers").GetProperty("studydesk").GetProperty("command").GetString());
+        Assert.Equal("--mcp", root.GetProperty("mcpServers").GetProperty("studydesk").GetProperty("args")[0].GetString());
+        Assert.Contains("studydesk", ClaudeDesktopConfig.Merge(null, "a.exe"));
+        Assert.DoesNotContain("studydesk", ClaudeDesktopConfig.Remove(merged));
+        Assert.Throws<InvalidDataException>(() => ClaudeDesktopConfig.Merge("{pas valide", "a.exe"));
+    }
+}

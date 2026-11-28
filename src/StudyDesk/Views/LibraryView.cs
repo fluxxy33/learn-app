@@ -49,7 +49,7 @@ public sealed class LibraryView : UserControl, IPage
         catalogBtn.HorizontalContentAlignment = HorizontalAlignment.Left;
         DockPanel.SetDock(catalogBtn, Dock.Bottom);
         leftDock.Children.Add(catalogBtn);
-        var importBtn = Ui.Button("Importer un fichier .studydesk", (_, _) => ItemActions.Import(Refresh), "SubtleButton", Icons.Import);
+        var importBtn = Ui.Button("Importer (.studydesk, Anki)", (_, _) => ItemActions.Import(Refresh), "SubtleButton", Icons.Import);
         importBtn.HorizontalContentAlignment = HorizontalAlignment.Left;
         DockPanel.SetDock(importBtn, Dock.Bottom);
         leftDock.Children.Add(importBtn);

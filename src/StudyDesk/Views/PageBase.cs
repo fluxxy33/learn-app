@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using StudyDesk.Core.Models;
 using StudyDesk.Core.Services;
 using StudyDesk.Dialogs;
@@ -189,8 +190,10 @@ public static class ItemActions
 
     public static void Import(Action refresh)
     {
-        var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "Paquet StudyDesk|*.studydesk" };
+        var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "Paquets StudyDesk ou Anki|*.studydesk;*.apkg;*.colpkg|Paquet StudyDesk|*.studydesk|Paquet Anki|*.apkg;*.colpkg" };
         if (dlg.ShowDialog() != true) return;
+        var ext = System.IO.Path.GetExtension(dlg.FileName).ToLowerInvariant();
+        if (ext is ".apkg" or ".colpkg") { ImportAnki(dlg.FileName, refresh); return; }
         try
         {
             var added = AppState.Store.ImportPackage(dlg.FileName);
@@ -200,6 +203,39 @@ public static class ItemActions
         catch (Exception ex)
         {
             DialogWindow.Info("Importation impossible", ex.Message);
+        }
+    }
+
+    /// <summary>Importe un paquet Anki (.apkg) : fiches, images et textes à trous.</summary>
+    public static void ImportAnki(string? path, Action refresh)
+    {
+        if (path == null)
+        {
+            var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "Paquet Anki|*.apkg;*.colpkg" };
+            if (dlg.ShowDialog() != true) return;
+            path = dlg.FileName;
+        }
+        var d = new MoveDialog(new LibraryItem { Title = System.IO.Path.GetFileNameWithoutExtension(path), SubjectId = LibraryView.SelectedSubjectId ?? AppState.Store.Library.Subjects.OrderBy(s => s.Order).FirstOrDefault()?.Id ?? "" })
+        {
+            Title = "Dans quelle matière ranger ce paquet ?"
+        };
+        if (d.ShowDialog() != true || d.Subject == null) return;
+        try
+        {
+            Mouse.OverrideCursor = System.Windows.Input.Cursors.Wait;
+            var (deck, quiz, cards, clozes) = AnkiImporter.Import(AppState.Store, path, d.Subject.Id, d.ChapterId);
+            Mouse.OverrideCursor = null;
+            if (deck == null) { DialogWindow.Info("Paquet Anki", "Ce paquet ne contient aucune fiche lisible."); return; }
+            DialogWindow.Info("Paquet Anki importé", $"{Ui.Plural(cards, "fiche importée", "fiches importées")} dans « {deck.Title} »." +
+                (clozes > 0 ? $" Les {clozes} textes à trous sont aussi dans un quiz." : ""));
+            refresh();
+            Open(deck);
+        }
+        catch (Exception ex)
+        {
+            Mouse.OverrideCursor = null;
+            AppState.LogError(ex);
+            DialogWindow.Info("Importation impossible", "Ce fichier n'a pas pu être lu comme un paquet Anki. (" + ex.Message + ")");
         }
     }
 

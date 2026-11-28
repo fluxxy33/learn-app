@@ -182,6 +182,34 @@ public static class SelfTest
             Log($"   thèmes : {SlideThemes.All.Count} rendus sans erreur");
         });
 
+        await Check("48-import-anki", () =>
+        {
+            var dir = Path.Combine(_out, "anki");
+            Directory.CreateDirectory(dir);
+            var db = Path.Combine(dir, "col.db");
+            using (var con = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={db};Pooling=False"))
+            {
+                con.Open();
+                var cmd = con.CreateCommand();
+                cmd.CommandText = "CREATE TABLE col (id integer, models text, decks text); CREATE TABLE notes (id integer, mid integer, flds text);" +
+                                  "INSERT INTO col VALUES (1, '{}', '{\"2\":{\"name\":\"Anglais::Couleurs\"}}');" +
+                                  "INSERT INTO notes VALUES (1, 1, 'red' || char(31) || 'rouge'); INSERT INTO notes VALUES (2, 1, 'blue' || char(31) || 'bleu');" +
+                                  "INSERT INTO notes VALUES (3, 1, 'The sky is {{c1::blue}}.' || char(31) || '');";
+                cmd.ExecuteNonQuery();
+            }
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            var apkg = Path.Combine(dir, "couleurs.apkg");
+            using (var zip = System.IO.Compression.ZipFile.Open(apkg, System.IO.Compression.ZipArchiveMode.Create))
+            {
+                var e = zip.CreateEntry("collection.anki21b");
+                using (var es = e.Open())
+                using (var z = new ZstdSharp.CompressionStream(es)) z.Write(File.ReadAllBytes(db));
+            }
+            var (deck, quiz, cards, clozes) = AnkiImporter.Import(store, apkg, store.Library.Subjects[0].Id, null);
+            if (deck == null || cards != 3 || clozes != 1 || quiz == null) throw new Exception($"Import Anki incomplet : {cards} fiches, {clozes} textes à trous");
+            Log($"   anki : {cards} fiches importées dans « {deck.Title} »");
+        });
+
         // Assistant IA : écran de connexion, puis une vraie conversation avec un faux serveur local
         await Step("50-assistant-non-connecte", () => { store.Library.Ai = new Core.Ai.AiSettings(); main.NavigateTo("assistant"); }, main);
         await Check("51-assistant-reglages", async () =>
@@ -213,6 +241,56 @@ public static class SelfTest
         }
         store.Library.Ai = new Core.Ai.AiSettings();
         store.SaveLibrary();
+
+        // Claude Desktop : StudyDesk se lance lui-même en mode connecteur (--mcp) et passe par le pont de l'application ouverte
+        await Check("55-claude-desktop-dialogue", async () =>
+        {
+            var d = new ClaudeDesktopDialog { Owner = null, WindowStartupLocation = WindowStartupLocation.CenterScreen };
+            d.Show();
+            await Wait(600);
+            Capture(d, "55-claude-desktop");
+            d.Close();
+        });
+        await Check("56-claude-desktop-connecteur", async () =>
+        {
+            store.Library.Ai.ClaudeDesktopEnabled = true;
+            ClaudeBridge.Start();
+            try
+            {
+                var psi = new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!, "--mcp")
+                {
+                    RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false,
+                    StandardOutputEncoding = new UTF8Encoding(false), StandardInputEncoding = new UTF8Encoding(false)
+                };
+                psi.Environment["STUDYDESK_DATA"] = AppState.Profiles.Root;
+                using var p = System.Diagnostics.Process.Start(psi)!;
+                async Task<string> Rpc(string json)
+                {
+                    await p.StandardInput.WriteLineAsync(json);
+                    await p.StandardInput.FlushAsync();
+                    var read = p.StandardOutput.ReadLineAsync();
+                    if (await Task.WhenAny(read, Task.Delay(30000)) != read) throw new Exception("Le connecteur ne répond pas");
+                    return await read ?? throw new Exception("Le connecteur s'est arrêté : " + p.StandardError.ReadToEnd());
+                }
+                var init = await Rpc("""{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}""");
+                if (!init.Contains("\"studydesk\"")) throw new Exception("initialize : " + init);
+                await p.StandardInput.WriteLineAsync("""{"jsonrpc":"2.0","method":"notifications/initialized"}""");
+                var list = await Rpc("""{"jsonrpc":"2.0","id":2,"method":"tools/list"}""");
+                if (!list.Contains("create_flashcards")) throw new Exception("tools/list : " + list);
+                var call = await Rpc("""{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"create_flashcards","arguments":{"title":"Claude Desktop — test","subject":"Anglais","cards":[{"front":"dog","back":"chien"},{"front":"cat","back":"chat"}]}}}""");
+                if (!call.Contains("\"isError\":false")) throw new Exception("tools/call : " + call);
+                p.StandardInput.Close();
+                if (!p.WaitForExit(15000)) { p.Kill(); throw new Exception("Le connecteur ne s'arrête pas"); }
+                await Wait(300);
+                if (store.ItemsOf(ItemKind.Deck).All(i => i.Title != "Claude Desktop — test")) throw new Exception("Le paquet créé via Claude Desktop n'est pas dans l'application");
+                Log("   claude desktop : connecteur MCP lancé, paquet créé dans l'application ouverte");
+            }
+            finally
+            {
+                store.Library.Ai.ClaudeDesktopEnabled = false;
+                ClaudeBridge.Stop();
+            }
+        });
 
         // Vraie souris, vrai clavier, fonctions en ligne
         SelfTestInteractive.SelfTestLog = Log;

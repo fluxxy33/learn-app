@@ -65,7 +65,7 @@ public sealed class StudyTools
     }
     """;
 
-    private static readonly IReadOnlyList<AiToolDef> AllDefinitions = new[]
+    public static readonly IReadOnlyList<AiToolDef> AllDefinitions = new[]
     {
         Def("list_library", "Liste les matières, leurs chapitres et tous les contenus de l'élève (documents, diaporamas, paquets de fiches, quiz) avec leur identifiant. À appeler en premier pour savoir ce qui existe.", """
             { "type": "object", "properties": { "subject": { "type": "string", "description": "Nom de matière pour filtrer (facultatif)" } } }
