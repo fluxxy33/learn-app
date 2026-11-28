@@ -60,6 +60,7 @@ public partial class App : Application
     {
         AppState.StopPhone();
         AppState.Store = AppState.Profiles.Open(profile);
+        DefaultContent.RemoveOldExamples(AppState.Store);
         ThemeService.Apply(AppState.Settings.Theme);
         var old = Current.MainWindow as MainWindow;
         var main = new MainWindow();

@@ -10,7 +10,7 @@
     <AssemblyName>StudyDesk</AssemblyName>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <Product>StudyDesk</Product>
-    <Version>1.3.1</Version>
+    <Version>1.3.2</Version>
     <Description>Créer ses cours, ses diaporamas, ses fiches et ses quiz, et réviser au bon moment.</Description>
     <!-- Le thème Fluent de WPF est marqué expérimental -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>

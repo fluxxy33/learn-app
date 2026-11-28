@@ -34,6 +34,7 @@ public static class DefaultContent
         store.AddSubject("Physique-Chimie", "#7A4FC4", "");
         store.AddSubject("Espagnol", "#D64545", "");
         store.AddSubject("Philosophie", "#4F6D7A", "\uE716");
+        store.Library.OldExamplesRemoved = true;
         store.SaveLibrary();
     }
 
@@ -108,6 +109,35 @@ public static class DefaultContent
 
         store.Library.Exams.Add(new Exam { Name = "Brevet / Bac blanc", Date = DateTime.Today.AddDays(45) });
         store.SaveLibrary();
+    }
+
+    /// <summary>
+    /// Retire une seule fois les exemples que les versions 1.0 à 1.3.0 ajoutaient aux nouveaux profils
+    /// (4 contenus « (exemple) », l'examen « Brevet / Bac blanc » et leurs chapitres s'ils sont restés vides).
+    /// </summary>
+    public static int RemoveOldExamples(ProfileStore store)
+    {
+        var lib = store.Library;
+        if (lib.OldExamplesRemoved) return 0;
+        var titles = new[] { "Verbes irréguliers (exemple)", "Révolution française (exemple)", "Théorème de Pythagore (exemple)", "Exposé : la Révolution française (exemple)" };
+        var removed = 0;
+        foreach (var item in lib.Items.Where(i => titles.Contains(i.Title)).ToList())
+        {
+            var seed = SeedPath(store, item.Id);
+            if (File.Exists(seed)) File.Delete(seed);
+            store.DeleteItem(item, save: false);
+            removed++;
+        }
+        lib.Exams.RemoveAll(e => e.Name == "Brevet / Bac blanc");
+        foreach (var (subject, chapter) in new[] { ("Mathématiques", "Géométrie"), ("Mathématiques", "Fractions"), ("Histoire-Géo", "La Révolution française"), ("Anglais", "Grammaire") })
+        {
+            var s = lib.Subjects.FirstOrDefault(x => x.Name == subject);
+            var c = s?.Chapters.FirstOrDefault(x => x.Name == chapter);
+            if (s != null && c != null && lib.Items.All(i => i.ChapterId != c.Id)) s.Chapters.Remove(c);
+        }
+        lib.OldExamplesRemoved = true;
+        store.SaveLibrary();
+        return removed;
     }
 
     /// <summary>Fichier texte simple utilisé pour créer un document à sa première ouverture.</summary>
