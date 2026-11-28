@@ -110,6 +110,8 @@ Dans chaque éditeur, l'onglet **IA** propose des actions en un clic : *Explique
 
 <img src="docs/screenshots/catalogue.jpg" width="860" alt="Catalogue">
 
+**Et des milliers de paquets gratuits sur Internet :** StudyDesk importe les paquets **Anki** (`.apkg`), le format de fiches le plus partagé au monde. Télécharge un paquet gratuit sur [AnkiWeb](https://ankiweb.net/shared/decks) (langues, médecine, droit, histoire…), puis va dans **Catalogue › Importer un paquet Anki**. Les images et les textes à trous sont repris.
+
 ### ✨ Transformer ses cours en fiches et en quiz, automatiquement
 Dans un document, l'onglet **Réviser** crée les fiches pour toi :
 - chaque **titre** devient une question, et le texte qui suit en devient la réponse ;

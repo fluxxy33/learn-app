@@ -227,3 +227,77 @@ public class AiTests
         Assert.Throws<AiException>(() => AiConversationFactory.Create(new AiSettings { Provider = AiProvider.Claude }, "", "s", tools.Definitions));
     }
 }
+
+public class AnkiTests
+{
+    private static string MakeApkg(string dir, bool modern)
+    {
+        var db = Path.Combine(dir, "col.db");
+        using (var con = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={db};Pooling=False"))
+        {
+            con.Open();
+            var cmd = con.CreateCommand();
+            cmd.CommandText = """
+                CREATE TABLE col (id integer, models text, decks text);
+                CREATE TABLE notes (id integer, mid integer, flds text);
+                INSERT INTO col VALUES (1, '{"100":{"type":0},"200":{"type":1}}', '{"1":{"name":"Default"},"55":{"name":"Géo::Capitales"}}');
+                INSERT INTO notes VALUES (1, 100, 'France' || char(31) || '<b>Paris</b><br>capitale&nbsp;française');
+                INSERT INTO notes VALUES (2, 100, 'Japon<img src="tokyo.jpg">' || char(31) || 'Tokyo [sound:t.mp3]');
+                INSERT INTO notes VALUES (3, 200, 'Le roi {{c1::Louis XVI}} meurt en {{c2::1793::année}}.' || char(31) || '');
+                INSERT INTO notes VALUES (4, 100, '' || char(31) || '');
+                """;
+            cmd.ExecuteNonQuery();
+        }
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        var apkg = Path.Combine(dir, modern ? "moderne.apkg" : "ancien.apkg");
+        using (var zip = System.IO.Compression.ZipFile.Open(apkg, System.IO.Compression.ZipArchiveMode.Create))
+        {
+            if (modern)
+            {
+                var e = zip.CreateEntry("collection.anki21b");
+                using (var s = e.Open())
+                using (var z = new ZstdSharp.CompressionStream(s))
+                    z.Write(File.ReadAllBytes(db));
+                // Ancien fichier « factice » que les versions récentes ajoutent
+                var old = zip.CreateEntry("collection.anki2");
+                using (var os = old.Open()) os.Write(new byte[] { 1, 2, 3 });
+            }
+            else { var ce = zip.CreateEntry("collection.anki2"); using (var cs = ce.Open()) cs.Write(File.ReadAllBytes(db)); }
+            var media = zip.CreateEntry("media");
+            using (var ms = media.Open()) ms.Write(Encoding.UTF8.GetBytes("""{"0":"tokyo.jpg"}"""));
+            var img = zip.CreateEntry("0");
+            using (var imgs = img.Open()) imgs.Write(new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3 });
+        }
+        return apkg;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Imports_Anki_Package(bool modern)
+    {
+        using var tmp = new TempDir();
+        var pm = new ProfileManager(tmp.Path);
+        var store = pm.Open(pm.Create("A"));
+        var apkg = MakeApkg(tmp.Path, modern);
+        var data = AnkiImporter.Read(apkg);
+        Assert.Equal("Géo › Capitales", data.Title);
+        Assert.Equal(2, data.Cards.Count);
+        Assert.Equal("Paris\ncapitale française", data.Cards[0].Back);
+        Assert.Equal("tokyo.jpg", data.Cards[1].FrontImage);
+        Assert.Equal("Tokyo", data.Cards[1].Back);
+        Assert.Single(data.Clozes);
+        Assert.Equal(1, data.Skipped);
+
+        var subject = store.Library.Subjects[0];
+        var (deck, quiz, cards, clozes) = AnkiImporter.Import(store, apkg, subject.Id, null);
+        Assert.Equal(3, cards);
+        var d = store.LoadDeck(deck!.Id);
+        Assert.NotNull(d.Cards[1].FrontImage);
+        Assert.True(File.Exists(store.MediaPath(d.Cards[1].FrontImage!)));
+        Assert.Equal("Le roi […] meurt en [… année].", d.Cards[2].Front);
+        var q = store.LoadQuiz(quiz!.Id).Questions.Single();
+        Assert.Equal("Le roi [Louis XVI] meurt en [1793].", q.ClozeText);
+        Assert.Equal(1, QuizGrader.GradeFillBlanks(q, new[] { "louis xvi", "1793" }, out _));
+    }
+}

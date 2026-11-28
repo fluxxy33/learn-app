@@ -76,6 +76,34 @@ public sealed class CatalogView : PageBase
         }
         Body.Children.Add(grid);
 
+        // Paquets Anki gratuits sur Internet
+        var anki = new StackPanel();
+        anki.Children.Add(Ui.Text("Des milliers de paquets gratuits sur Internet", "H2"));
+        var ankiText = Ui.Text("StudyDesk lit les paquets Anki (.apkg), le format de fiches le plus partagé au monde : langues, médecine, droit, histoire, géographie… Télécharge un paquet gratuit, puis importe-le ici. Les images et les textes à trous sont repris.", "Body");
+        ankiText.Margin = new Thickness(0, 6, 0, 10);
+        anki.Children.Add(ankiText);
+        foreach (var (name, url) in new[]
+                 {
+                     ("Paquets partagés sur AnkiWeb (recherche par sujet, en français ou en anglais)", "https://ankiweb.net/shared/decks"),
+                 })
+        {
+            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
+            var t = Ui.Text(name, "Muted");
+            DockPanel.SetDock(t, Dock.Top);
+            row.Children.Add(t);
+            var link = new TextBox { Text = url, IsReadOnly = true, BorderThickness = new Thickness(0), Background = Brushes.Transparent, Padding = new Thickness(0) };
+            link.SetResourceReference(ForegroundProperty, "Accent");
+            row.Children.Add(link);
+            anki.Children.Add(row);
+        }
+        var importAnki = Ui.Button("Importer un paquet Anki (.apkg)…", (_, _) => ItemActions.ImportAnki(null, Build), "AccentButton", Icons.Import);
+        importAnki.HorizontalAlignment = HorizontalAlignment.Left;
+        importAnki.Margin = new Thickness(0, 8, 0, 0);
+        anki.Children.Add(importAnki);
+        var ankiCard = Ui.Card(anki, new Thickness(20));
+        ankiCard.Margin = new Thickness(0, 12, 12, 12);
+        Body.Children.Add(ankiCard);
+
         var note = Ui.Text("Ces contenus sont des connaissances libres (faits, dates, définitions, vocabulaire). Vérifie toujours avec ton cours : ton professeur peut attendre une formulation précise.", "Muted");
         note.Margin = new Thickness(0, 8, 0, 0);
         Body.Children.Add(note);

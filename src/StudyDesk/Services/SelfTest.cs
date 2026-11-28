@@ -182,6 +182,34 @@ public static class SelfTest
             Log($"   thèmes : {SlideThemes.All.Count} rendus sans erreur");
         });
 
+        await Check("48-import-anki", () =>
+        {
+            var dir = Path.Combine(_out, "anki");
+            Directory.CreateDirectory(dir);
+            var db = Path.Combine(dir, "col.db");
+            using (var con = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={db};Pooling=False"))
+            {
+                con.Open();
+                var cmd = con.CreateCommand();
+                cmd.CommandText = "CREATE TABLE col (id integer, models text, decks text); CREATE TABLE notes (id integer, mid integer, flds text);" +
+                                  "INSERT INTO col VALUES (1, '{}', '{\"2\":{\"name\":\"Anglais::Couleurs\"}}');" +
+                                  "INSERT INTO notes VALUES (1, 1, 'red' || char(31) || 'rouge'); INSERT INTO notes VALUES (2, 1, 'blue' || char(31) || 'bleu');" +
+                                  "INSERT INTO notes VALUES (3, 1, 'The sky is {{c1::blue}}.' || char(31) || '');";
+                cmd.ExecuteNonQuery();
+            }
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            var apkg = Path.Combine(dir, "couleurs.apkg");
+            using (var zip = System.IO.Compression.ZipFile.Open(apkg, System.IO.Compression.ZipArchiveMode.Create))
+            {
+                var e = zip.CreateEntry("collection.anki21b");
+                using (var es = e.Open())
+                using (var z = new ZstdSharp.CompressionStream(es)) z.Write(File.ReadAllBytes(db));
+            }
+            var (deck, quiz, cards, clozes) = AnkiImporter.Import(store, apkg, store.Library.Subjects[0].Id, null);
+            if (deck == null || cards != 3 || clozes != 1 || quiz == null) throw new Exception($"Import Anki incomplet : {cards} fiches, {clozes} textes à trous");
+            Log($"   anki : {cards} fiches importées dans « {deck.Title} »");
+        });
+
         // Assistant IA : écran de connexion, puis une vraie conversation avec un faux serveur local
         await Step("50-assistant-non-connecte", () => { store.Library.Ai = new Core.Ai.AiSettings(); main.NavigateTo("assistant"); }, main);
         await Check("51-assistant-reglages", async () =>
