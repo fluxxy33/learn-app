@@ -66,6 +66,10 @@ public sealed class DeckEditorView : EditorShell, IPage, IEditor
             Ui.Tool(Icons.Quiz, "Créer un quiz", "Générer un quiz (QCM, relier) à partir de ces fiches", (_, _) => MakeQuiz()));
         AddRibbonTab("Fiches", home, true);
         AddRibbonTab("Réviser", review);
+        AddRibbonTab("IA", RibbonRow(
+            Ui.Tool(Icons.Add, "Compléter", "L'IA ajoute des fiches qui manquent", (_, _) => { Save(); AssistantView.Ask($"Lis mon paquet de fiches « {_item.Title} » (id {_item.Id}) et ajoute-y une dizaine de fiches utiles qui manquent (deck_id {_item.Id})."); }),
+            Ui.Tool(Icons.Checklist, "Vérifier", "L'IA vérifie et corrige les fiches fausses", (_, _) => { Save(); AssistantView.Ask($"Vérifie les fiches du paquet « {_item.Title} » (id {_item.Id}). Corrige celles qui sont fausses ou imprécises avec update_flashcard, puis dis-moi ce que tu as changé."); }),
+            Ui.Tool(Icons.Lightbulb, "Mes difficultés", "L'IA explique les fiches que tu oublies le plus", (_, _) => { Save(); AssistantView.Ask($"Regarde les fiches du paquet « {_item.Title} » (id {_item.Id}) que j'oublie le plus souvent et explique-les-moi avec une astuce pour les retenir."); })));
 
         // ------------------------------------------- Liste
         var grid = new Grid { Margin = new Thickness(12, 0, 12, 12) };

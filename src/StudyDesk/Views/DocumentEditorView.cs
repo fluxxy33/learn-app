@@ -252,9 +252,19 @@ public sealed class DocumentEditorView : EditorShell, IPage, IEditor
                 "• Pour les quiz, les mots en gras deviennent des textes à trous.\n\n" +
                 "Tu peux relire et décocher les fiches avant de les créer.")));
 
+        string Ref() { Save(); return $"mon document « {_item.Title} » (id {_item.Id})"; }
+        var ai = RibbonRow(
+            Ui.Tool(Icons.Generate, "Expliquer", "L'IA t'explique le cours simplement, avec des exemples", (_, _) => AssistantView.Ask($"Lis {Ref()} et explique-le-moi simplement, avec des exemples. Termine par 3 questions pour vérifier que j'ai compris.")),
+            Ui.Tool(Icons.Cards, "Fiches IA", "L'IA crée des fiches de révision à partir de ce document", (_, _) => AssistantView.Ask($"Lis {Ref()} et crée un paquet de fiches de révision complet dans la même matière.")),
+            Ui.Tool(Icons.Quiz, "Quiz IA", "L'IA crée un quiz varié à partir de ce document", (_, _) => AssistantView.Ask($"Lis {Ref()} et crée un quiz d'une dizaine de questions variées (QCM, texte à trous, vrai/faux, remettre dans l'ordre, classer…) dans la même matière.")),
+            Ui.Tool(Icons.Lightbulb, "Résumé", "L'IA ajoute un résumé « À retenir » à la fin du document", (_, _) => AssistantView.Ask($"Lis {Ref()} et ajoute à la fin un résumé « À retenir » de 5 points maximum.")),
+            Ui.Tool(Icons.Checklist, "Relire", "L'IA vérifie le cours et signale les erreurs ou les oublis", (_, _) => AssistantView.Ask($"Lis {Ref()}. Signale les erreurs, les imprécisions et les notions importantes qui manquent, sans modifier le document.")),
+            Ui.Tool(Icons.Slideshow, "Exposé IA", "L'IA prépare un diaporama à partir de ce document", (_, _) => AssistantView.Ask($"Lis {Ref()} et crée un diaporama d'exposé de 8 à 10 diapositives, avec des notes pour l'oral.")));
+
         AddRibbonTab("Accueil", home, true);
         AddRibbonTab("Insertion", insert);
         AddRibbonTab("Réviser", review);
+        AddRibbonTab("IA", ai);
 
         // ------------------------------------------------- Page
         var page = new Border

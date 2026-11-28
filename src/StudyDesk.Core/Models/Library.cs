@@ -95,6 +95,8 @@ public sealed class Library
     public HashSet<string> CompletedTutorials { get; set; } = new();
     /// <summary>Contenus du catalogue déjà ajoutés.</summary>
     public HashSet<string> ImportedPacks { get; set; } = new();
+    /// <summary>Assistant IA (facultatif, avec la clé de l'élève).</summary>
+    public StudyDesk.Core.Ai.AiSettings Ai { get; set; } = new();
 }
 
 public static class NewId

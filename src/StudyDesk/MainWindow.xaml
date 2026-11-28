@@ -82,6 +82,12 @@
                         <TextBlock Text="Quiz" Margin="12,0,0,0" VerticalAlignment="Center" />
                     </StackPanel>
                 </RadioButton>
+                <RadioButton x:Name="NavAssistant" Style="{StaticResource NavItem}" Tag="assistant" Checked="Nav_Checked">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE9DA;" />
+                        <TextBlock Text="Assistant IA" Margin="12,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
+                </RadioButton>
                 <RadioButton x:Name="NavCatalog" Style="{StaticResource NavItem}" Tag="catalog" Checked="Nav_Checked">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE719;" />

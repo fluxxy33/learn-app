@@ -180,6 +180,9 @@ public sealed class QuizEditorView : EditorShell, IPage, IEditor
         var timerIcon = Ui.Icon(Icons.Timer, 15);
         timerIcon.Margin = new Thickness(6, 0, 6, 0);
         AddRibbonTab("Options", RibbonRow(timerIcon, chrono, exam));
+        AddRibbonTab("IA", RibbonRow(
+            Ui.Tool(Icons.Checklist, "Vérifier le quiz", "L'IA vérifie les réponses du quiz", (_, _) => { Save(); AssistantView.Ask($"Lis mon quiz « {_item.Title} » (id {_item.Id}) et vérifie que toutes les réponses sont justes. Signale les erreurs."); }),
+            Ui.Tool(Icons.Add, "Quiz plus difficile", "L'IA crée une version plus difficile", (_, _) => { Save(); AssistantView.Ask($"Lis mon quiz « {_item.Title} » (id {_item.Id}) et crée un nouveau quiz plus difficile sur le même sujet, dans la même matière."); })));
         RightActions.Children.Add(Ui.Button("Faire le quiz", (_, _) => { Save(); QuizPlayerView.Start(_item); }, "AccentButton", Icons.Play));
 
         var grid = new Grid { Margin = new Thickness(12, 0, 12, 12) };
