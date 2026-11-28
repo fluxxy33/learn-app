@@ -254,7 +254,7 @@ public sealed class DocumentEditorView : EditorShell, IPage, IEditor
 
         string Ref() { Save(); return $"mon document « {_item.Title} » (id {_item.Id})"; }
         var ai = RibbonRow(
-            Ui.Tool(Icons.Generate, "Expliquer", "L'IA t'explique le cours simplement, avec des exemples", (_, _) => AssistantView.Ask($"Lis {Ref()} et explique-le-moi simplement, avec des exemples. Termine par 3 questions pour vérifier que j'ai compris.")),
+            Ui.Tool(Icons.Help, "Expliquer", "L'IA t'explique le cours simplement, avec des exemples", (_, _) => AssistantView.Ask($"Lis {Ref()} et explique-le-moi simplement, avec des exemples. Termine par 3 questions pour vérifier que j'ai compris.")),
             Ui.Tool(Icons.Cards, "Fiches IA", "L'IA crée des fiches de révision à partir de ce document", (_, _) => AssistantView.Ask($"Lis {Ref()} et crée un paquet de fiches de révision complet dans la même matière.")),
             Ui.Tool(Icons.Quiz, "Quiz IA", "L'IA crée un quiz varié à partir de ce document", (_, _) => AssistantView.Ask($"Lis {Ref()} et crée un quiz d'une dizaine de questions variées (QCM, texte à trous, vrai/faux, remettre dans l'ordre, classer…) dans la même matière.")),
             Ui.Tool(Icons.Lightbulb, "Résumé", "L'IA ajoute un résumé « À retenir » à la fin du document", (_, _) => AssistantView.Ask($"Lis {Ref()} et ajoute à la fin un résumé « À retenir » de 5 points maximum.")),
