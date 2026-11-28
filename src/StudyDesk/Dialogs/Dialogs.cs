@@ -141,7 +141,7 @@ public sealed class SubjectDialog : DialogWindow
         var colors = new WrapPanel();
         foreach (var c in SubjectIcons.Colors)
         {
-            var rb = new RadioButton { GroupName = "color", IsChecked = c == ColorHex, Margin = new Thickness(0, 0, 6, 6), Cursor = Cursors.Hand, ToolTip = c };
+            var rb = new RadioButton { FocusVisualStyle = null, GroupName = "color", IsChecked = c == ColorHex, Margin = new Thickness(0, 0, 6, 6), Cursor = Cursors.Hand, ToolTip = c };
             rb.Template = SwatchTemplate();
             rb.Background = Ui.BrushFromHex(c);
             var hex = c;

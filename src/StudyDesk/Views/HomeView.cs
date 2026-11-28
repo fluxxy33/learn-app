@@ -46,6 +46,9 @@ public sealed class HomeView : PageBase
         grid.Children.Add(left);
         grid.Children.Add(right);
 
+        // ---------------------------------------------------- Premier lancement : bibliothèque vide
+        if (store.Library.Items.Count == 0) left.Children.Add(GettingStarted());
+
         // ---------------------------------------------------- Révision du jour
         int due = stats.DueToday, fresh = stats.NewAvailableToday;
         var hero = new Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(22, 20, 22, 20) };
@@ -69,7 +72,7 @@ public sealed class HomeView : PageBase
         foreach (var t in new[] { l1, l2, l3 }) { t.SetResourceReference(TextBlock.ForegroundProperty, "AccentFg"); heroText.Children.Add(t); }
         heroGrid.Children.Add(heroText);
         hero.Child = heroGrid;
-        left.Children.Add(hero);
+        if (store.Library.Items.Count > 0) left.Children.Add(hero);
 
         // ---------------------------------------------------- Matières
         left.Children.Add(SectionTitle("Mes matières"));
@@ -206,6 +209,45 @@ public sealed class HomeView : PageBase
         AppState.Store.Library.Exams.Add(new Exam { Name = d.ExamName, Date = d.Date });
         AppState.Store.SaveLibrary();
         Build();
+    }
+
+    /// <summary>Accueil d'un profil vide : de grandes actions claires pour démarrer.</summary>
+    private UIElement GettingStarted()
+    {
+        var sp = new StackPanel();
+        sp.Children.Add(Ui.Text("Pour commencer", "H2"));
+        var intro = Ui.Text("Ta bibliothèque est vide. Choisis par quoi commencer : tout se range ensuite dans tes matières.", "Muted");
+        intro.Margin = new Thickness(0, 4, 0, 14);
+        sp.Children.Add(intro);
+        var tiles = new UniformGrid { Columns = 3 };
+        void Tile(string icon, string title, string text, Action action)
+        {
+            var content = new StackPanel();
+            var ic = Ui.Icon(icon, 22);
+            ic.HorizontalAlignment = HorizontalAlignment.Left;
+            ic.SetResourceReference(TextBlock.ForegroundProperty, "Accent");
+            content.Children.Add(ic);
+            var t = Ui.Text(title, "H3");
+            t.Margin = new Thickness(0, 10, 0, 2);
+            content.Children.Add(t);
+            content.Children.Add(Ui.Text(text, "Muted"));
+            var b = new Button { Style = Ui.Style("CardButton"), Content = content, Margin = new Thickness(0, 0, 10, 10), Padding = new Thickness(16, 14, 16, 14), HorizontalContentAlignment = HorizontalAlignment.Stretch };
+            b.Click += (_, _) => action();
+            tiles.Children.Add(b);
+        }
+        Tile(ItemActions.KindIcon(ItemKind.Document), "Écrire un cours", "Un document avec titres, couleurs et images.", () => ItemActions.CreateWithDialog(ItemKind.Document));
+        Tile(ItemActions.KindIcon(ItemKind.Deck), "Créer des fiches", "Question au recto, réponse au verso, révision espacée.", () => ItemActions.CreateWithDialog(ItemKind.Deck));
+        Tile(ItemActions.KindIcon(ItemKind.Quiz), "Créer un quiz", "QCM, vrai/faux, textes à trous… pour se tester.", () => ItemActions.CreateWithDialog(ItemKind.Quiz));
+        Tile(ItemActions.KindIcon(ItemKind.Slideshow), "Faire un diaporama", "Pour un exposé, avec thèmes et mode présentation.", () => ItemActions.CreateWithDialog(ItemKind.Slideshow));
+        Tile(Icons.Download, "Contenus prêts", "Fiches et quiz tout faits à ajouter en un clic.", () => AppState.Main.NavigateTo("catalog"));
+        Tile(Icons.Import, "Importer un fichier", "Un partage StudyDesk ou un paquet Anki (.apkg).", () => ItemActions.Import(Refresh));
+        sp.Children.Add(tiles);
+        var help = Ui.Text("Besoin d'aide ? La page Tutoriels explique chaque fonction pas à pas.", "Muted");
+        help.Margin = new Thickness(0, 4, 0, 0);
+        sp.Children.Add(help);
+        var card = Ui.Card(sp, new Thickness(22));
+        card.Margin = new Thickness(0, 0, 0, 8);
+        return card;
     }
 
     public static ContextMenu NewMenu(FrameworkElement target, string? subjectId = null, string? chapterId = null)

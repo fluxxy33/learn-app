@@ -200,6 +200,10 @@ public class StoreTests
         var p = pm.Create("Léa");
         var store = pm.Open(p);
         Assert.Equal(8, store.Library.Subjects.Count);
+        Assert.Empty(store.Library.Items); // un nouveau profil démarre vide
+        Assert.Empty(store.Library.Exams);
+        Assert.All(store.Library.Subjects, x => Assert.Empty(x.Chapters));
+        DefaultContent.SeedExamples(store);
         Assert.Equal(4, store.Library.Items.Count);
         var deck = store.AllDecks().Single();
         Assert.Equal(10, deck.Deck.Cards.Count);
@@ -216,7 +220,7 @@ public class StoreTests
     {
         using var tmp = new TempDir();
         var pm = new ProfileManager(tmp.Path);
-        var a = pm.Open(pm.Create("A"));
+        var a = TestData.Seeded(pm.Open(pm.Create("A")));
         var deckItem = a.ItemsOf(ItemKind.Deck).Single();
         var deck = a.LoadDeck(deckItem.Id);
         deck.Cards[0].FrontImage = a.ImportMedia(new byte[] { 1, 2, 3 }, ".png");
@@ -224,7 +228,7 @@ public class StoreTests
         var pkg = Path.Combine(tmp.Path, "x.studydesk");
         a.ExportPackage(a.Library.Items, pkg);
 
-        var b = pm.Open(pm.Create("B"));
+        var b = TestData.Seeded(pm.Open(pm.Create("B")));
         b.DeleteSubject(b.Library.Subjects.First(s => s.Name == "Anglais"));
         var added = b.ImportPackage(pkg);
         Assert.Equal(4, added.Count);
@@ -239,7 +243,7 @@ public class StoreTests
     {
         using var tmp = new TempDir();
         var pm = new ProfileManager(tmp.Path);
-        var s = pm.Open(pm.Create("A"));
+        var s = TestData.Seeded(pm.Open(pm.Create("A")));
         var item = s.ItemsOf(ItemKind.Deck).Single();
         var d = s.LoadDeck(item.Id);
         Srs.Apply(d.Cards[0], ReviewGrade.Good, DateTime.Now);
@@ -253,7 +257,7 @@ public class StoreTests
     {
         using var tmp = new TempDir();
         var pm = new ProfileManager(tmp.Path);
-        var s = pm.Open(pm.Create("A"));
+        var s = TestData.Seeded(pm.Open(pm.Create("A")));
         var now = DateTime.Now;
         foreach (var d in new[] { 0, 1, 2, 4 })
             s.Stats.Reviews.Add(new ReviewLogEntry { CardId = "x", Time = now.AddDays(-d) });
@@ -273,7 +277,7 @@ public class PhoneTests
     {
         using var tmp = new TempDir();
         var pm = new ProfileManager(tmp.Path);
-        var s = pm.Open(pm.Create("A"));
+        var s = TestData.Seeded(pm.Open(pm.Create("A")));
         var item = s.ItemsOf(ItemKind.Deck).Single();
         var card = s.LoadDeck(item.Id).Cards[0];
         var req = new SyncRequest
@@ -292,7 +296,7 @@ public class PhoneTests
     {
         using var tmp = new TempDir();
         var pm = new ProfileManager(tmp.Path);
-        var s = pm.Open(pm.Create("A"));
+        var s = TestData.Seeded(pm.Open(pm.Create("A")));
         using var server = new PhoneServer(s, token: "abc");
         server.Start(0, "127.0.0.1");
         using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{server.Port}") };
@@ -355,7 +359,7 @@ public class V11Tests
     {
         using var tmp = new TempDir();
         var pm = new ProfileManager(tmp.Path);
-        var s = pm.Open(pm.Create("A"));
+        var s = TestData.Seeded(pm.Open(pm.Create("A")));
         Assert.True(ContentPacks.All.Count >= 18);
         Assert.Equal(ContentPacks.All.Count, ContentPacks.All.Select(p => p.Id).Distinct().Count());
         foreach (var pack in ContentPacks.All)
@@ -394,10 +398,19 @@ public class V11Tests
     {
         using var tmp = new TempDir();
         var pm = new ProfileManager(tmp.Path);
-        var s = pm.Open(pm.Create("A"));
+        var s = TestData.Seeded(pm.Open(pm.Create("A")));
         ContentPacks.Import(s, ContentPacks.Get("systeme-solaire")!);
         var json = StudyDesk.Core.Phone.PhonePayload.BuildJson(s, DateTime.Now);
         Assert.Contains("\"items\":[\"Mercure\"", json);
         Assert.Contains("\"examMode\"", json);
+    }
+}
+
+internal static class TestData
+{
+    public static ProfileStore Seeded(ProfileStore s)
+    {
+        DefaultContent.SeedExamples(s);
+        return s;
     }
 }

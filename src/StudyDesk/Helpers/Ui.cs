@@ -78,6 +78,26 @@ public static class Ui
 
     public static Border Separator() => new() { Style = Style("Separator") };
 
+    /// <summary>Pastille de couleur cliquable (rond, coche blanche si choisie), sans cadre de sélection Windows.</summary>
+    public static Border Swatch(string hex, bool selected, Action onClick, double size = 28)
+    {
+        var b = new Border
+        {
+            Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), Margin = new Thickness(0, 0, 6, 6),
+            Background = BrushFromHex(hex), Cursor = System.Windows.Input.Cursors.Hand, ToolTip = selected ? "Couleur choisie" : "Choisir cette couleur",
+            Child = selected ? Icon(Icons.Accept, size * 0.45, System.Windows.Media.Brushes.White) : null
+        };
+        if (selected)
+        {
+            b.BorderThickness = new Thickness(2);
+            b.SetResourceReference(Border.BorderBrushProperty, "Fg");
+        }
+        b.MouseEnter += (_, _) => b.Opacity = 0.8;
+        b.MouseLeave += (_, _) => b.Opacity = 1;
+        b.MouseLeftButtonUp += (_, _) => onClick();
+        return b;
+    }
+
     public static Border Card(UIElement child, Thickness? padding = null)
     {
         var b = new Border { Style = Style("Card"), Child = child };
