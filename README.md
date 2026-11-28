@@ -56,7 +56,7 @@ Un éditeur de texte complet : titres, gras, couleurs, surlignage, listes, table
 <img src="docs/screenshots/document.jpg" width="860" alt="Éditeur de documents">
 
 ### 🖼️ Préparer un exposé
-Huit thèmes, des mises en page toutes faites, des images, des formes et des flèches, le dessin à main levée, des notes pour l'oral et des transitions. Le modèle **Exposé** crée directement le plan attendu (introduction, parties, conclusion, sources), avec des conseils.
+24 thèmes décorés (cahier d'écolier, tableau noir, parchemin, néon…), des mises en page toutes faites, des images, des formes et des flèches, le dessin à main levée, des notes pour l'oral et des transitions. Le modèle **Exposé** crée directement le plan attendu (introduction, parties, conclusion, sources), avec des conseils.
 
 <img src="docs/screenshots/diaporama.jpg" width="860" alt="Éditeur de diaporamas">
 
@@ -74,10 +74,41 @@ Une question au recto, la réponse au verso, avec des images si tu veux. StudyDe
 </tr>
 </table>
 
+Pour t'entraîner, tu peux aussi **écrire la réponse au clavier** : StudyDesk vérifie en ignorant les accents et les petites fautes.
+
 ### ❓ Se tester avec des quiz
-Cinq types de questions : **QCM**, **vrai / faux**, **texte à trous**, **réponse courte** (les accents et les petites fautes de frappe ne comptent pas) et **relier**. À la fin, tu vois ton score et ce qu'il faut retravailler.
+Neuf types de questions :
+- **QCM** et **vrai / faux** ;
+- **texte à trous** et **réponse courte** (les accents et les petites fautes de frappe ne comptent pas) ;
+- **relier**, **remettre dans l'ordre** (dates, étapes) et **classer** dans des catégories ;
+- **calcul** avec une marge et une unité ;
+- **phrase à reconstituer**, idéal pour les langues.
+
+Ajoute un **chrono** par question ou passe en **mode examen**, avec la correction seulement à la fin. Tu vois ensuite ton score et ce qu'il faut retravailler.
 
 <img src="docs/screenshots/quiz.jpg" width="860" alt="Quiz">
+
+### 🤖 Assistant IA (facultatif)
+Connecte ton propre compte **Claude**, **ChatGPT**, **Gemini** ou **Mistral**, ou une IA gratuite qui tourne sur ton PC avec **Ollama**. L'assistant a accès à ta bibliothèque. Il peut :
+- **lire tes cours**, tes fiches et tes quiz, et voir ta progression ;
+- **créer** des fiches, des quiz variés, des documents et des diaporamas, directement dans la bonne matière ;
+- **compléter** un document, **corriger** des fiches et te dire **quoi réviser** ;
+- **t'expliquer** une notion avec des exemples, puis te poser des questions.
+
+Dans chaque éditeur, l'onglet **IA** propose des actions en un clic : *Expliquer*, *Fiches IA*, *Quiz IA*, *Résumé*, *Relire*, *Exposé IA*… Ta clé API reste chiffrée sur ton PC, et tu peux mettre l'assistant en **lecture seule**.
+
+<img src="docs/screenshots/assistant.jpg" width="860" alt="Assistant IA">
+
+### 📦 Catalogue de contenus prêts à l'emploi
+19 contenus à ajouter en un clic, chacun avec ses fiches et son quiz :
+- capitales d'Europe et du monde, régions de France, grandes dates de l'histoire ;
+- tables de multiplication, formules de géométrie et d'algèbre ;
+- 100 verbes irréguliers anglais, vocabulaire anglais et espagnol ;
+- figures de style, grammaire, connecteurs logiques ;
+- tableau périodique, unités de physique, cellule, système solaire ;
+- philosophes et notions de terminale.
+
+<img src="docs/screenshots/catalogue.jpg" width="860" alt="Catalogue">
 
 ### ✨ Transformer ses cours en fiches et en quiz, automatiquement
 Dans un document, l'onglet **Réviser** crée les fiches pour toi :
@@ -85,7 +116,7 @@ Dans un document, l'onglet **Réviser** crée les fiches pour toi :
 - chaque ligne **« mot : définition »** devient une fiche ;
 - chaque mot **en gras** devient un texte à trous dans un quiz.
 
-Ça marche aussi avec les diaporamas, et un paquet de fiches peut devenir un QCM. Tout se fait sur ton PC, sans intelligence artificielle en ligne.
+Ça marche aussi avec les diaporamas, et un paquet de fiches peut devenir un QCM. Tout se fait sur ton PC, sans IA ni connexion.
 
 ### 📱 Réviser sur son téléphone Android
 Ouvre la page **Téléphone**, clique sur **Activer** et scanne le QR code avec l'appareil photo. Tu peux réviser tes fiches, faire tes quiz et lire tes cours dans le bus. Ta progression revient sur le PC. Il n'y a ni compte ni cloud : le téléphone parle directement au PC, sur ton Wi-Fi.
@@ -107,7 +138,7 @@ Le nombre de révisions par jour, les fiches à revoir les prochains jours, les 
 <img src="docs/screenshots/statistiques.jpg" width="860" alt="Statistiques">
 
 ### 🎓 Apprendre à apprendre
-Des tutoriels courts, avec un bouton pour essayer tout de suite : la répétition espacée, écrire de bonnes fiches, prendre des notes, réussir un exposé, structurer une dissertation, la méthode Pomodoro, planifier ses révisions…
+Des tutoriels courts, avec un bouton pour essayer tout de suite : la répétition espacée, écrire de bonnes fiches, mémoriser du vocabulaire, prendre des notes, faire une carte mentale, réussir un exposé, structurer une dissertation, réussir un contrôle de maths, la méthode Pomodoro, gérer le stress des examens… Et 13 modèles de documents : fiche de lecture, carte mentale, fiche méthode, planning de révisions, grand oral…
 
 <img src="docs/screenshots/tutoriel.jpg" width="860" alt="Tutoriel">
 
@@ -138,6 +169,23 @@ Sur ton ordinateur, dans `%APPDATA%\StudyDesk`. Rien n'est envoyé sur Internet.
 </details>
 
 <details>
+<summary><b>Comment connecter l'assistant IA ? Est-ce payant ?</b></summary>
+
+Ouvre **Assistant IA › Réglages de l'IA**, choisis le service, colle ta clé API, puis clique sur **Tester la connexion**. L'assistant est facultatif, et le reste de l'application fonctionne sans lui.
+
+| Service | Où trouver la clé | Coût |
+|---|---|---|
+| Claude (Anthropic) | [console.anthropic.com](https://console.anthropic.com/settings/keys) | Payant à l'usage |
+| ChatGPT (OpenAI) | [platform.openai.com](https://platform.openai.com/api-keys) | Payant à l'usage (l'abonnement ChatGPT Plus ne suffit pas) |
+| Gemini (Google) | [aistudio.google.com](https://aistudio.google.com/apikey) | Offre gratuite limitée |
+| Mistral AI | [console.mistral.ai](https://console.mistral.ai/api-keys) | Offre gratuite limitée |
+| Ollama (sur ton PC) | Pas de clé : [installe Ollama](https://ollama.com/download), puis `ollama pull llama3.1` | Gratuit, rien ne sort de ton PC |
+| OpenRouter, Groq, DeepSeek… | Sur le site du service | Selon le service |
+
+Quand l'assistant lit un cours, son texte est envoyé au service choisi, sauf avec Ollama. Ta clé API est chiffrée avec ton compte Windows.
+</details>
+
+<details>
 <summary><b>Le téléphone ne trouve pas le PC</b></summary>
 
 1. Vérifie que le téléphone et le PC sont sur le **même Wi-Fi** (pas en 4G ou 5G).
@@ -164,7 +212,7 @@ C'est normal : SmartScreen se méfie des programmes qui ne sont pas signés par 
 
 | Dossier | Contenu |
 |---|---|
-| `src/StudyDesk.Core` | Données, répétition espacée, correction des quiz, conversions automatiques, serveur local et app téléphone (`Web/phone.html`). Bibliothèque .NET 10 indépendante de Windows. |
+| `src/StudyDesk.Core` | Données, répétition espacée, correction des quiz, conversions automatiques, catalogue, serveur local et app téléphone (`Web/phone.html`), assistant IA (`Ai/` : Claude avec le SDK officiel `Anthropic`, API Chat Completions pour OpenAI, Mistral, Ollama et les services compatibles, API Gemini). Bibliothèque .NET 10 indépendante de Windows. |
 | `src/StudyDesk` | Application WPF (.NET 10) avec le thème Fluent de Windows 11. |
 | `tests/StudyDesk.Tests` | Tests unitaires. |
 
