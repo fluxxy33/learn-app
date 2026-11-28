@@ -58,10 +58,98 @@ public static class ClaudeBridge
     public static async Task RunMcpAsync()
     {
         var version = typeof(ClaudeBridge).Assembly.GetName().Version?.ToString(3) ?? "1.0.0";
-        var utf8 = new System.Text.UTF8Encoding(false);
-        using var input = new StreamReader(Console.OpenStandardInput(), utf8);
-        await using var output = new StreamWriter(Console.OpenStandardOutput(), utf8) { AutoFlush = true, NewLine = "\n" };
-        await McpServer.RunAsync(input, output, new BridgeOrLocalToolHost(Environment.GetEnvironmentVariable("STUDYDESK_DATA") is { Length: > 0 } root ? root : null), version, CancellationToken.None);
+        var root = Environment.GetEnvironmentVariable("STUDYDESK_DATA") is { Length: > 0 } r ? r : null;
+        // Claude Desktop recopie la sortie d'erreur dans son journal mcp-server-studydesk.log
+        Console.Error.WriteLine($"StudyDesk {version} : connecteur démarré ({Environment.ProcessPath})");
+        Log($"démarrage {version} — {Environment.ProcessPath}");
+        try
+        {
+            var utf8 = new System.Text.UTF8Encoding(false);
+            using var input = new StreamReader(Console.OpenStandardInput(), utf8);
+            await using var output = new StreamWriter(Console.OpenStandardOutput(), utf8) { AutoFlush = true, NewLine = "\n" };
+            await McpServer.RunAsync(new LoggingReader(input), output, new BridgeOrLocalToolHost(root), version, CancellationToken.None);
+            Log("arrêt normal (Claude Desktop a fermé la connexion)");
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine("StudyDesk : erreur du connecteur : " + ex);
+            Log("ERREUR " + ex);
+            throw;
+        }
+    }
+
+    /// <summary>Journal du connecteur, dans le dossier de données de StudyDesk.</summary>
+    public static string LogPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "StudyDesk", "connecteur-claude.log");
+
+    private static void Log(string line)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(LogPath)!);
+            if (File.Exists(LogPath) && new FileInfo(LogPath).Length > 500_000) File.Delete(LogPath);
+            File.AppendAllText(LogPath, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {line}\n");
+        }
+        catch { /* le journal ne doit jamais bloquer le connecteur */ }
+    }
+
+    /// <summary>Note chaque demande reçue (seulement le nom de la méthode).</summary>
+    private sealed class LoggingReader(TextReader inner) : TextReader
+    {
+        public override async ValueTask<string?> ReadLineAsync(CancellationToken ct)
+        {
+            var line = await inner.ReadLineAsync(ct);
+            if (line != null)
+            {
+                var m = System.Text.RegularExpressions.Regex.Match(line, "\"method\"\\s*:\\s*\"([^\"]+)\"");
+                var tool = System.Text.RegularExpressions.Regex.Match(line, "\"name\"\\s*:\\s*\"([^\"]+)\"");
+                Log("reçu " + (m.Success ? m.Groups[1].Value : "réponse") + (m.Success && m.Groups[1].Value == "tools/call" && tool.Success ? " " + tool.Groups[1].Value : ""));
+            }
+            return line;
+        }
+    }
+
+    /// <summary>Lance « StudyDesk.exe --mcp » comme le ferait Claude Desktop, et vérifie qu'il répond.</summary>
+    public static async Task<string> ProbeAsync(string? dataRoot = null, string? createDeckTitle = null)
+    {
+        var psi = new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!, "--mcp")
+        {
+            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true,
+            StandardOutputEncoding = new System.Text.UTF8Encoding(false), StandardInputEncoding = new System.Text.UTF8Encoding(false)
+        };
+        if (dataRoot != null) psi.Environment["STUDYDESK_DATA"] = dataRoot;
+        using var p = System.Diagnostics.Process.Start(psi) ?? throw new Exception("Impossible de lancer le connecteur");
+        var stderr = p.StandardError.ReadToEndAsync();
+        async Task<string> Rpc(string json)
+        {
+            await p.StandardInput.WriteLineAsync(json);
+            await p.StandardInput.FlushAsync();
+            var read = p.StandardOutput.ReadLineAsync();
+            if (await Task.WhenAny(read, Task.Delay(30000)) != read) throw new Exception("Le connecteur ne répond pas (30 s)");
+            return await read ?? throw new Exception("Le connecteur s'est arrêté : " + await stderr);
+        }
+        try
+        {
+            var init = await Rpc("""{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"studydesk-diagnostic","version":"1"}}}""");
+            if (!init.Contains("\"studydesk\"")) throw new Exception("Réponse inattendue à initialize : " + init);
+            await p.StandardInput.WriteLineAsync("""{"jsonrpc":"2.0","method":"notifications/initialized"}""");
+            var list = await Rpc("""{"jsonrpc":"2.0","id":2,"method":"tools/list"}""");
+            var count = System.Text.RegularExpressions.Regex.Matches(list, "\"inputSchema\"").Count;
+            if (count == 0) throw new Exception("Aucun outil proposé : " + list);
+            var msg = $"Le connecteur démarre et répond ✓ ({count} outils proposés à Claude)";
+            if (createDeckTitle != null)
+            {
+                var call = await Rpc("{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"create_flashcards\",\"arguments\":{\"title\":" +
+                                     JsonSerializer.Serialize(createDeckTitle) + ",\"subject\":\"Anglais\",\"cards\":[{\"front\":\"dog\",\"back\":\"chien\"},{\"front\":\"cat\",\"back\":\"chat\"}]}}}");
+                if (!call.Contains("\"isError\":false")) throw new Exception("tools/call : " + call);
+            }
+            p.StandardInput.Close();
+            if (!p.WaitForExit(15000)) { p.Kill(); throw new Exception("Le connecteur ne s'arrête pas quand Claude se déconnecte"); }
+            return msg;
+        }
+        finally
+        {
+            if (!p.HasExited) try { p.Kill(); } catch { }
+        }
     }
 }
 
@@ -99,6 +187,9 @@ public sealed class ClaudeDesktopDialog : DialogWindow
         var dl = Ui.Button("Télécharger Claude Desktop", (_, _) => OpenUrl("https://claude.ai/download"), "SecondaryButton", Icons.Download);
         dl.Margin = new Thickness(8, 0, 0, 0);
         buttons.Children.Add(dl);
+        var quit = Ui.Button("Fermer Claude Desktop", (_, _) => QuitClaude(), "SecondaryButton", Icons.Sync, "Pour qu'il relise sa configuration");
+        quit.Margin = new Thickness(8, 0, 0, 0);
+        buttons.Children.Add(quit);
         if (AppState.Store.Library.Ai.ClaudeDesktopEnabled)
         {
             var off = Ui.Button("Débrancher", (_, _) => Uninstall(), "SubtleButton", Icons.Cancel);
@@ -113,6 +204,20 @@ public sealed class ClaudeDesktopDialog : DialogWindow
             _status.SetResourceReference(TextBlock.ForegroundProperty, "Good");
             _status.Text = "StudyDesk est branché à Claude Desktop ✓";
         }
+
+        var report = new TextBox
+        {
+            IsReadOnly = true, FontFamily = new FontFamily("Consolas"), FontSize = 11, Padding = new Thickness(8), Margin = new Thickness(0, 8, 0, 0),
+            TextWrapping = TextWrapping.Wrap, MaxHeight = 220, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Visibility = Visibility.Collapsed
+        };
+        var diagRow = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
+        Button? diagButton = null;
+        diagButton = Ui.Button("Diagnostic", (_, _) => _ = RunDiagnostic(report, diagButton!), "SubtleButton", Icons.Search, "Vérifie la configuration de Claude Desktop et lit ses journaux d'erreurs");
+        diagRow.Children.Add(diagButton);
+        var copyReport = Ui.Button("Copier le rapport", (_, _) => { if (report.Text.Length > 0) Clipboard.SetText(report.Text); }, "SubtleButton", Icons.Copy);
+        diagRow.Children.Add(copyReport);
+        Body.Children.Add(diagRow);
+        Body.Children.Add(report);
 
         var manualPanel = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
         manualPanel.Children.Add(Ui.Text("Dans Claude Desktop : Paramètres › Développeur › Modifier la configuration, puis colle ceci dans le fichier claude_desktop_config.json :", "Muted"));
@@ -139,26 +244,21 @@ public sealed class ClaudeDesktopDialog : DialogWindow
     {
         try
         {
-            var path = ClaudeDesktopConfig.CandidatePaths().FirstOrDefault(File.Exists)
-                       ?? ClaudeDesktopConfig.CandidatePaths().FirstOrDefault(p => Directory.Exists(Path.GetDirectoryName(p)))
-                       ?? ClaudeDesktopConfig.CandidatePaths().Last();
-            var existing = File.Exists(path) ? File.ReadAllText(path) : null;
-            var merged = ClaudeDesktopConfig.Merge(existing, exe);
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            if (existing != null) File.Copy(path, path + ".avant-studydesk", true);
-            File.WriteAllText(path, merged);
+            var written = ClaudeDesktopConfig.InstallEverywhere(exe);
             AppState.Store.Library.Ai.ClaudeDesktopEnabled = true;
             AppState.Store.SaveLibrary();
             ClaudeBridge.Start();
             _status.SetResourceReference(TextBlock.ForegroundProperty, "Good");
-            _status.Text = "C'est branché ✓ Quitte complètement Claude Desktop puis rouvre-le : StudyDesk apparaît dans ses connecteurs (bouton « + » › Connecteurs).";
+            _status.Text = "C'est branché ✓ (" + Ui.Plural(written.Count, "fichier de configuration", "fichiers de configuration") + ")\n" +
+                           "Maintenant, ferme Claude Desktop pour de bon avec le bouton « Fermer Claude Desktop » (fermer la fenêtre ne suffit pas : il reste près de l'horloge), puis rouvre-le. " +
+                           "StudyDesk apparaît dans Paramètres › Développeur, et dans le bouton « + » › Connecteurs d'une conversation.";
             if (exe.Contains(@"\Downloads\", StringComparison.OrdinalIgnoreCase) || exe.Contains(@"\Téléchargements\", StringComparison.OrdinalIgnoreCase))
-                _status.Text += "\nAttention : StudyDesk est dans Téléchargements. Si tu le déplaces, clique à nouveau sur « Brancher ».";
+                _status.Text += "\nAttention : StudyDesk est dans Téléchargements. Si tu le déplaces ou le remplaces, clique à nouveau sur « Brancher ».";
         }
         catch (Exception ex)
         {
             _status.SetResourceReference(TextBlock.ForegroundProperty, "Bad");
-            _status.Text = "Impossible de modifier la configuration de Claude Desktop : " + ex.Message + "\nUtilise la configuration manuelle ci-dessous.";
+            _status.Text = "Impossible de modifier la configuration de Claude Desktop : " + ex.Message + "\nClique sur « Diagnostic » pour voir le détail.";
         }
     }
 
@@ -166,8 +266,8 @@ public sealed class ClaudeDesktopDialog : DialogWindow
     {
         try
         {
-            foreach (var path in ClaudeDesktopConfig.CandidatePaths().Where(File.Exists))
-                File.WriteAllText(path, ClaudeDesktopConfig.Remove(File.ReadAllText(path)));
+            foreach (var path in ClaudeDesktopConfig.TargetPaths().Where(File.Exists))
+                File.WriteAllText(path, ClaudeDesktopConfig.Remove(File.ReadAllText(path)), new System.Text.UTF8Encoding(false));
         }
         catch (Exception ex) { AppState.LogError(ex); }
         AppState.Store.Library.Ai.ClaudeDesktopEnabled = false;
@@ -175,6 +275,40 @@ public sealed class ClaudeDesktopDialog : DialogWindow
         ClaudeBridge.Stop();
         _status.SetResourceReference(TextBlock.ForegroundProperty, "Fg");
         _status.Text = "StudyDesk est débranché de Claude Desktop. Redémarre Claude Desktop pour que ce soit pris en compte.";
+    }
+
+    /// <summary>Claude Desktop ne relit sa configuration qu'au démarrage, et il reste ouvert près de l'horloge quand on ferme sa fenêtre.</summary>
+    private void QuitClaude()
+    {
+        var procs = Process.GetProcesses().Where(p =>
+        {
+            try { return p.ProcessName.Equals("claude", StringComparison.OrdinalIgnoreCase); } catch { return false; }
+        }).ToList();
+        if (procs.Count == 0)
+        {
+            _status.SetResourceReference(TextBlock.ForegroundProperty, "Fg");
+            _status.Text = "Claude Desktop n'est pas ouvert. Ouvre-le maintenant : il lira la nouvelle configuration.";
+            return;
+        }
+        if (!Confirm("Fermer Claude Desktop", "Claude Desktop va être fermé complètement pour qu'il relise sa configuration. Tes conversations sont gardées. Continuer ?", "Fermer Claude")) return;
+        foreach (var p in procs) try { p.Kill(); } catch { /* déjà fermé */ }
+        _status.SetResourceReference(TextBlock.ForegroundProperty, "Good");
+        _status.Text = "Claude Desktop est fermé. Rouvre-le depuis le menu Démarrer : StudyDesk devrait apparaître dans Paramètres › Développeur.";
+    }
+
+    private async Task RunDiagnostic(TextBox report, Button button)
+    {
+        button.IsEnabled = false;
+        report.Visibility = Visibility.Visible;
+        report.Text = "Vérification en cours…";
+        var exe = Environment.ProcessPath ?? "";
+        string probe;
+        try { probe = await ClaudeBridge.ProbeAsync(); }
+        catch (Exception ex) { probe = "⚠ Le connecteur ne fonctionne pas : " + ex.Message; }
+        var diag = await Task.Run(() => ClaudeDesktopConfig.Diagnose(exe));
+        var claudeOpen = Process.GetProcesses().Any(p => { try { return p.ProcessName.Equals("claude", StringComparison.OrdinalIgnoreCase); } catch { return false; } });
+        report.Text = probe + "\nClaude Desktop " + (claudeOpen ? "est ouvert en ce moment." : "n'est pas ouvert.") + "\n\n" + diag;
+        button.IsEnabled = true;
     }
 
     private static void OpenUrl(string url)
