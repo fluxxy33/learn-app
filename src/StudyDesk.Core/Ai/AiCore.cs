@@ -33,6 +33,8 @@ public sealed class AiSettings
     public AiEffort Effort { get; set; } = AiEffort.Medium;
     /// <summary>Autoriser l'IA à créer et modifier des contenus (sinon : lecture seule).</summary>
     public bool AllowWrite { get; set; } = true;
+    /// <summary>StudyDesk est branché à Claude Desktop (connecteur MCP) : le pont local tourne quand l'application est ouverte.</summary>
+    public bool ClaudeDesktopEnabled { get; set; }
 }
 
 public sealed record AiProviderInfo(

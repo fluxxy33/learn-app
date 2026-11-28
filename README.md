@@ -99,6 +99,17 @@ Dans chaque éditeur, l'onglet **IA** propose des actions en un clic : *Explique
 
 <img src="docs/screenshots/assistant.jpg" width="860" alt="Assistant IA">
 
+#### Avec ton abonnement Claude, sans clé API
+Tu as **Claude** (gratuit, Pro ou Max) ? Branche StudyDesk à l'application officielle **Claude Desktop** : tu discutes avec Claude là-bas, et il lit et crée tes fiches, quiz, documents et diaporamas dans StudyDesk. C'est ton abonnement qui est utilisé, sans clé API ni frais en plus.
+
+1. Installe [Claude Desktop pour Windows](https://claude.ai/download) et connecte-toi.
+2. Range `StudyDesk.exe` dans un dossier fixe (par exemple `Documents\StudyDesk`).
+3. Dans StudyDesk : **Assistant IA › Claude Desktop › Brancher à Claude Desktop**.
+4. Quitte complètement Claude Desktop (icône près de l'horloge › *Quitter*), puis rouvre-le.
+5. Demande à Claude : *« Regarde mes cours StudyDesk et fais-moi 10 fiches sur la Révolution française »*.
+
+Si StudyDesk est ouvert, ce que Claude crée apparaît tout de suite. S'il est fermé, Claude travaille quand même sur tes fichiers.
+
 ### 📦 Catalogue de contenus prêts à l'emploi
 19 contenus à ajouter en un clic, chacun avec ses fiches et son quiz :
 - capitales d'Europe et du monde, régions de France, grandes dates de l'histoire ;
@@ -183,6 +194,8 @@ Ouvre **Assistant IA › Réglages de l'IA**, choisis le service, colle ta clé 
 | Mistral AI | [console.mistral.ai](https://console.mistral.ai/api-keys) | Offre gratuite limitée |
 | Ollama (sur ton PC) | Pas de clé : [installe Ollama](https://ollama.com/download), puis `ollama pull llama3.1` | Gratuit, rien ne sort de ton PC |
 | OpenRouter, Groq, DeepSeek… | Sur le site du service | Selon le service |
+
+**Sans clé API :** avec un compte Claude, utilise plutôt **Assistant IA › Claude Desktop** (voir [Avec ton abonnement Claude](#avec-ton-abonnement-claude-sans-clé-api)).
 
 Quand l'assistant lit un cours, son texte est envoyé au service choisi, sauf avec Ollama. Ta clé API est chiffrée avec ton compte Windows.
 </details>

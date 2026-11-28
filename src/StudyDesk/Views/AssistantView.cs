@@ -81,6 +81,7 @@ public sealed class AssistantView : UserControl, IPage
         var head = new DockPanel { Margin = new Thickness(32, 24, 32, 8) };
         var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         actions.Children.Add(Ui.Button("Nouvelle conversation", (_, _) => NewConversation(), "SubtleButton", Icons.Add));
+        actions.Children.Add(Ui.Button("Claude Desktop", (_, _) => new ClaudeDesktopDialog().ShowDialog(), "SubtleButton", Icons.Link, "Utiliser ton abonnement Claude, sans clé API"));
         actions.Children.Add(Ui.Button("Réglages de l'IA", (_, _) => Configure(), "SecondaryButton", Icons.Settings));
         DockPanel.SetDock(actions, Dock.Right);
         head.Children.Add(actions);
@@ -157,9 +158,15 @@ public sealed class AssistantView : UserControl, IPage
         var t = Ui.Text("L'assistant peut lire tes cours, créer des fiches, des quiz, des documents et des diaporamas, t'expliquer une notion ou te dire quoi réviser. Il utilise ton propre compte : Claude, ChatGPT, Gemini, Mistral, ou une IA gratuite qui tourne sur ton PC (Ollama).", "Body");
         t.Margin = new Thickness(0, 6, 0, 14);
         sp.Children.Add(t);
-        var go = Ui.Button("Connecter une IA", (_, _) => Configure(), "AccentButton", Icons.Link);
-        go.HorizontalAlignment = HorizontalAlignment.Left;
-        sp.Children.Add(go);
+        var row = new WrapPanel();
+        row.Children.Add(Ui.Button("Connecter une IA (clé API)", (_, _) => Configure(), "AccentButton", Icons.Link));
+        var cd = Ui.Button("Utiliser mon abonnement Claude (sans clé)", (_, _) => new ClaudeDesktopDialog().ShowDialog(), "SecondaryButton", Icons.Forward);
+        cd.Margin = new Thickness(8, 0, 0, 0);
+        row.Children.Add(cd);
+        sp.Children.Add(row);
+        var cdText = Ui.Text("Tu as Claude Pro ou Max ? Branche StudyDesk à l'application Claude Desktop : tu parles à Claude là-bas, et il lit et crée tes contenus ici.", "Muted");
+        cdText.Margin = new Thickness(0, 8, 0, 0);
+        sp.Children.Add(cdText);
         var opt = Ui.Text("C'est facultatif : tout le reste de StudyDesk fonctionne sans IA.", "Muted");
         opt.Margin = new Thickness(0, 12, 0, 0);
         sp.Children.Add(opt);
