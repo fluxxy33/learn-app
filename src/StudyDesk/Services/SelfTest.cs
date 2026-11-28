@@ -114,6 +114,106 @@ public static class SelfTest
             if (!json.Contains("\"decks\"") || !html.Contains("Pythagore")) throw new Exception("Réponse du serveur incomplète");
         });
 
+        // Nouveautés 1.1 : catalogue, nouveaux types de quiz, thèmes décorés, écrire la réponse
+        await Step("40-catalogue", () => { main.GoBack(); main.NavigateTo("catalog"); }, main);
+        LibraryItem? solarQuiz = null, solarDeck = null;
+        await Check("40b-catalogue-import", () =>
+        {
+            foreach (var pack in ContentPacks.All)
+            {
+                var (dk, qz) = ContentPacks.Import(store, pack);
+                if (pack.Id == "systeme-solaire") { solarQuiz = qz; solarDeck = dk; }
+            }
+            Log($"   catalogue : {ContentPacks.All.Count} contenus importés");
+        });
+        await Step("41-quiz-nouveaux-types-editeur", () =>
+        {
+            var q = store.LoadQuiz(solarQuiz!.Id);
+            q.ShuffleQuestions = false;
+            q.Questions = q.Questions.OrderByDescending(x => x.Type == QuestionType.Ordering).ToList();
+            store.SaveQuiz(q);
+            ItemActions.Open(solarQuiz!);
+        }, main);
+        await Step("42-quiz-remettre-dans-ordre", () => { main.GoBack(); QuizPlayerView.Start(solarQuiz!); }, main);
+        await Step("43-quiz-classer", () =>
+        {
+            main.GoBack();
+            var q = store.LoadQuiz(solarQuiz!.Id);
+            q.Questions = q.Questions.OrderByDescending(x => x.Type == QuestionType.Categorize).ToList();
+            q.SecondsPerQuestion = 30;
+            store.SaveQuiz(q);
+            QuizPlayerView.Start(solarQuiz!);
+        }, main);
+        await Step("44-quiz-phrase", () =>
+        {
+            main.GoBack();
+            var vocab = store.ItemsOf(ItemKind.Quiz).First(i => i.Title.StartsWith("Vocabulaire anglais"));
+            var q = store.LoadQuiz(vocab.Id);
+            q.ShuffleQuestions = false;
+            q.ExamMode = true;
+            q.Questions = q.Questions.OrderByDescending(x => x.Type == QuestionType.WordOrder).ToList();
+            store.SaveQuiz(q);
+            QuizPlayerView.Start(vocab);
+        }, main);
+        await Step("45-ecrire-la-reponse", () => { main.GoBack(); ReviewSessionView.StartTyping(solarDeck!.Id); }, main);
+        foreach (var themeId in new[] { "cahier", "tableau", "minuit", "histoire" })
+        {
+            await Step("46-theme-" + themeId, () =>
+            {
+                main.GoBack();
+                var s = store.LoadSlideshow(show.Id);
+                s.ThemeId = themeId;
+                store.SaveSlideshow(s);
+                ItemActions.Open(show);
+            }, main);
+        }
+        main.GoBack();
+        await Check("47-themes-rendu", () =>
+        {
+            var s = store.LoadSlideshow(show.Id);
+            foreach (var t in SlideThemes.All)
+            {
+                var canvas = SlideRenderer.Render(s.Slides[0], t);
+                canvas.Measure(new Size(1280, 720));
+                canvas.Arrange(new Rect(0, 0, 1280, 720));
+                var rtb = new RenderTargetBitmap(320, 180, 24, 24, PixelFormats.Pbgra32);
+                rtb.Render(canvas);
+            }
+            Log($"   thèmes : {SlideThemes.All.Count} rendus sans erreur");
+        });
+
+        // Assistant IA : écran de connexion, puis une vraie conversation avec un faux serveur local
+        await Step("50-assistant-non-connecte", () => { store.Library.Ai = new Core.Ai.AiSettings(); main.NavigateTo("assistant"); }, main);
+        await Check("51-assistant-reglages", async () =>
+        {
+            var d = new AiSetupDialog(new Core.Ai.AiSettings { Provider = Core.Ai.AiProvider.Claude }) { Owner = null, WindowStartupLocation = WindowStartupLocation.CenterScreen };
+            d.Show();
+            await Wait(600);
+            Capture(d, "51-assistant-reglages");
+            d.Close();
+        });
+        using (var fake = new FakeAi(
+            """{"choices":[{"message":{"role":"assistant","content":null,"tool_calls":[{"id":"call_1","type":"function","function":{"name":"list_library","arguments":"{}"}}]},"finish_reason":"tool_calls"}]}""",
+            """{"choices":[{"message":{"role":"assistant","content":null,"tool_calls":[{"id":"call_2","type":"function","function":{"name":"create_quiz","arguments":"{\"title\":\"Pythagore — quiz IA\",\"subject\":\"Mathématiques\",\"questions\":[{\"type\":\"Numeric\",\"prompt\":\"Hypoténuse si les côtés font 3 et 4 cm ?\",\"numeric_answer\":5,\"unit\":\"cm\"},{\"type\":\"TrueFalse\",\"prompt\":\"L'hypoténuse est le plus long côté.\",\"correct_bool\":true}]}"}}]},"finish_reason":"tool_calls"}]}""",
+            """{"choices":[{"message":{"role":"assistant","content":"J'ai créé le quiz **Pythagore — quiz IA** avec 2 questions dans *Mathématiques*.\n\n- une question de calcul\n- un vrai / faux\n\nBon courage !"},"finish_reason":"stop"}]}"""))
+        {
+            store.Library.Ai = new Core.Ai.AiSettings { Enabled = true, Provider = Core.Ai.AiProvider.Ollama, Model = "test", BaseUrl = fake.Url + "/v1" };
+            store.SaveLibrary();
+            await Step("52-assistant-accueil", () => main.NavigateTo("assistant"), main);
+            await Step("53-assistant-conversation", () => main.Navigate(new AssistantView("Fais-moi un quiz sur Pythagore")), main);
+            await Wait(2500);
+            Capture(main, "53-assistant-conversation");
+            await Check("54-assistant-quiz-cree", () =>
+            {
+                var created = store.ItemsOf(ItemKind.Quiz).FirstOrDefault(i => i.Title == "Pythagore — quiz IA")
+                              ?? throw new Exception($"Le quiz créé par l'IA est introuvable ({fake.Count} requêtes reçues)");
+                if (store.LoadQuiz(created.Id).Questions.Count != 2) throw new Exception("Le quiz n'a pas 2 questions");
+                Log($"   assistant : {fake.Count} requêtes, quiz créé");
+            });
+        }
+        store.Library.Ai = new Core.Ai.AiSettings();
+        store.SaveLibrary();
+
         // Vraie souris, vrai clavier, fonctions en ligne
         SelfTestInteractive.SelfTestLog = Log;
         await Interactive("30-diaporama-souris-clavier", () => SelfTestInteractive.SlideDragWithRealMouse(main), main);
@@ -210,4 +310,66 @@ public static class SelfTest
         using var fs = File.Create(Path.Combine(_out, name + ".jpg"));
         enc.Save(fs);
     }
+}
+
+/// <summary>Faux service d'IA compatible OpenAI pour l'autotest : renvoie des réponses préparées.</summary>
+internal sealed class FakeAi : IDisposable
+{
+    private readonly System.Net.Sockets.TcpListener _listener = new(System.Net.IPAddress.Loopback, 0);
+    private readonly Queue<string> _responses;
+    public int Count;
+    public string Url { get; }
+
+    public FakeAi(params string[] responses)
+    {
+        _responses = new Queue<string>(responses);
+        _listener.Start();
+        Url = "http://127.0.0.1:" + ((System.Net.IPEndPoint)_listener.LocalEndpoint).Port;
+        _ = Loop();
+    }
+
+    private async Task Loop()
+    {
+        while (true)
+        {
+            System.Net.Sockets.TcpClient client;
+            try { client = await _listener.AcceptTcpClientAsync(); } catch { return; }
+            _ = Task.Run(async () =>
+            {
+                using (client)
+                {
+                    var stream = client.GetStream();
+                    var buf = new byte[65536];
+                    var data = new MemoryStream();
+                    int headerEnd = -1, length = 0;
+                    while (true)
+                    {
+                        int n = await stream.ReadAsync(buf);
+                        if (n <= 0) break;
+                        data.Write(buf, 0, n);
+                        var text = System.Text.Encoding.UTF8.GetString(data.ToArray());
+                        if (headerEnd < 0)
+                        {
+                            headerEnd = text.IndexOf("\r\n\r\n", StringComparison.Ordinal);
+                            if (headerEnd >= 0)
+                            {
+                                var m = System.Text.RegularExpressions.Regex.Match(text[..headerEnd], @"Content-Length:\s*(\d+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                                length = m.Success ? int.Parse(m.Groups[1].Value) : 0;
+                            }
+                        }
+                        if (headerEnd >= 0 && data.Length - headerEnd - 4 >= length) break;
+                    }
+                    Interlocked.Increment(ref Count);
+                    string body;
+                    lock (_responses) body = _responses.Count > 0 ? _responses.Dequeue() : "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"OK\"},\"finish_reason\":\"stop\"}]}";
+                    var bytes = System.Text.Encoding.UTF8.GetBytes(body);
+                    var head = System.Text.Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {bytes.Length}\r\nConnection: close\r\n\r\n");
+                    await stream.WriteAsync(head);
+                    await stream.WriteAsync(bytes);
+                }
+            });
+        }
+    }
+
+    public void Dispose() => _listener.Stop();
 }
