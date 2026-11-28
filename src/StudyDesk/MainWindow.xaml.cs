@@ -30,14 +30,20 @@ public partial class MainWindow : Window
 
     public FrameworkElement? CurrentPage => Host.Content as FrameworkElement;
 
-    public MainWindow()
+    /// <summary>Met à jour le nom et la couleur du profil dans la barre latérale.</summary>
+    public void RefreshProfile()
     {
-        InitializeComponent();
         var p = AppState.Store.Profile;
         ProfileName.Text = p.Name;
         AvatarLetter.Text = p.Name.Length > 0 ? p.Name[..1].ToUpperInvariant() : "?";
         Avatar.Background = Ui.BrushFromHex(p.ColorHex);
         Title = "StudyDesk — " + p.Name;
+    }
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        RefreshProfile();
 
         AppState.Pomodoro.Tick += UpdatePomodoro;
         AppState.Pomodoro.PhaseFinished += phase =>

@@ -56,7 +56,7 @@ public class AiTests
     private static ProfileStore NewStore(TempDir tmp)
     {
         var pm = new ProfileManager(tmp.Path);
-        return pm.Open(pm.Create("Léa"));
+        return TestData.Seeded(pm.Open(pm.Create("Léa")));
     }
 
     private static AiToolCall Call(string name, string json) => new("t1", name, JsonDocument.Parse(json).RootElement.Clone());

@@ -29,6 +29,13 @@ public static class SelfTest
         Directory.CreateDirectory(_out);
         await Wait(1500);
         var store = AppState.Store;
+        await Check("00-profil-neuf-vide", () =>
+        {
+            if (store.Library.Items.Count != 0 || store.Library.Exams.Count != 0) throw new Exception("Un nouveau profil devrait être vide");
+        });
+        await Step("00-accueil-vide", () => main.NavigateTo("home"), main);
+        await Step("00b-reglages-couleur", () => main.NavigateTo("settings"), main);
+        DefaultContent.SeedExamples(store);
         var doc = store.ItemsOf(ItemKind.Document).First();
         var deck = store.ItemsOf(ItemKind.Deck).First();
         var quiz = store.ItemsOf(ItemKind.Quiz).First();

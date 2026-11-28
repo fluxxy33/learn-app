@@ -19,7 +19,7 @@ public static class SubjectIcons
     };
 }
 
-/// <summary>Contenu créé avec un nouveau profil : matières par défaut et quelques exemples prêts à réviser.</summary>
+/// <summary>Contenu créé avec un nouveau profil : seulement les matières, vides.</summary>
 public static class DefaultContent
 {
     public static void Seed(ProfileStore store)
@@ -34,7 +34,16 @@ public static class DefaultContent
         store.AddSubject("Physique-Chimie", "#7A4FC4", "");
         store.AddSubject("Espagnol", "#D64545", "");
         store.AddSubject("Philosophie", "#4F6D7A", "\uE716");
+        store.SaveLibrary();
+    }
 
+    /// <summary>Ajoute des exemples (fiches, quiz, document, diaporama, examen). Un nouveau profil démarre vide : ils servent aux tests.</summary>
+    public static void SeedExamples(ProfileStore store)
+    {
+        Subject Get(string name) => store.Library.Subjects.FirstOrDefault(x => x.Name == name) ?? store.AddSubject(name, "#2F62D9", "");
+        var maths = Get("Mathématiques");
+        var histoire = Get("Histoire-Géo");
+        var anglais = Get("Anglais");
         var chGeo = store.AddChapter(maths, "Géométrie");
         store.AddChapter(maths, "Fractions");
         var chRevo = store.AddChapter(histoire, "La Révolution française");

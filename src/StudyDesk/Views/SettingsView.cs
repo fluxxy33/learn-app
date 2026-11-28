@@ -34,6 +34,7 @@ public sealed class SettingsView : PageBase
         {
             if (name.Text.Trim().Length == 0 || name.Text.Trim() == store.Profile.Name) return;
             AppState.Profiles.Rename(store.Profile, name.Text.Trim());
+            AppState.Main.RefreshProfile();
         };
         nameRow.Children.Add(name);
         profile.Children.Add(nameRow);
@@ -41,10 +42,14 @@ public sealed class SettingsView : PageBase
         var colors = new WrapPanel { MaxWidth = 300 };
         foreach (var c in SubjectIcons.Colors)
         {
-            var b = new Button { Width = 24, Height = 24, Margin = new Thickness(0, 0, 4, 4), Background = Ui.BrushFromHex(c), BorderThickness = new Thickness(c == store.Profile.ColorHex ? 3 : 0), ToolTip = c };
-            b.SetResourceReference(BorderBrushProperty, "Fg");
             var hex = c;
-            b.Click += (_, _) => { store.Profile.ColorHex = hex; AppState.Profiles.Save(); Build(); };
+            var b = Ui.Swatch(c, c == store.Profile.ColorHex, () =>
+            {
+                store.Profile.ColorHex = hex;
+                AppState.Profiles.Save();
+                AppState.Main.RefreshProfile();
+                Build();
+            });
             colors.Children.Add(b);
         }
         colorRow.Children.Add(colors);
